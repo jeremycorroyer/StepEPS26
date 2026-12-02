@@ -1,0 +1,3045 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Application PWA d'EPS : 46 pas de step animés avec ralenti et mode temps par temps, construction par blocs (1 Bloc = 1 Formation) et évaluation." />
+  <title>StepLab EPS — 1 Bloc = 1 Formation & Étude des Pas</title>
+
+  <!-- Police Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            leftFoot: '#2563eb',   // Bleu vif pied gauche
+            rightFoot: '#f97316',  // Orange vif pied droit
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+
+    @keyframes beatPulse {
+      0% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .beat-active {
+      animation: beatPulse 0.18s ease-out;
+    }
+
+    /* Feuille de route imprimable complète (Blocs + Formations) */
+    @media print {
+      .no-print { display: none !important; }
+      #printRouteSheet { display: block !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .print-block-card { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- TOASTS NON-BLOQUANTS -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full no-print"></div>
+
+  <!-- FEUILLE DE ROUTE IMPRIMABLE (MASQUÉE À L'ÉCRAN, VISIBLE À L'IMPRESSION) -->
+  <div id="printRouteSheet" class="hidden p-6 max-w-4xl mx-auto space-y-6 text-slate-900 bg-white">
+    <!-- Injectée dynamiquement avant window.print() -->
+  </div>
+
+  <!-- MODALE D'INSTALLATION PWA / INFOS HORS-LIGNE -->
+  <div id="pwaModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-orange-500 flex items-center justify-center text-white font-black text-xl shadow-lg">
+          SL
+        </div>
+        <div>
+          <h3 class="text-lg font-bold">Installer StepLab EPS</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Application Web Progressive — 100 % Hors-Ligne</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">
+        Installez l'application sur votre tablette ou smartphone d'EPS pour l'utiliser <strong>sans connexion Internet</strong> directement au gymnase.
+      </p>
+      <div class="bg-slate-100 dark:bg-slate-800/80 rounded-xl p-3.5 text-xs space-y-2 mb-5 text-slate-700 dark:text-slate-300">
+        <p><strong>iPad / iPhone (Safari) :</strong> Appuyez sur <em>Partager</em> <span class="inline-block px-1.5 py-0.5 bg-white dark:bg-slate-700 rounded border border-slate-300 dark:border-slate-600">↑</span> puis <em>« Sur l'écran d'accueil »</em>.</p>
+        <p><strong>Android / Chrome :</strong> Appuyez sur <span class="inline-block px-1.5 py-0.5 bg-white dark:bg-slate-700 rounded border border-slate-300 dark:border-slate-600">⋮</span> puis <em>« Installer l'application »</em>.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="nativeInstallBtn" class="hidden px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow">
+          Installer maintenant
+        </button>
+        <button onclick="closePwaModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-semibold text-sm">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE D'ÉTUDE APPROFONDIE D'UN PAS (RALENTI 0.25x & TEMPS PAR TEMPS) -->
+  <div id="stepPreviewModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl max-h-[95vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span id="modalStepCategory" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"></span>
+            <span id="modalStepLevel" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800"></span>
+            <span id="modalStepBeats" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"></span>
+          </div>
+          <h3 id="modalStepTitle" class="text-lg sm:text-xl font-extrabold"></h3>
+        </div>
+        <button onclick="closeStepModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold">
+          ✕
+        </button>
+      </div>
+
+      <!-- Canvas grand format + repères -->
+      <div class="relative bg-slate-100 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 mb-3 flex flex-col items-center">
+        <canvas id="modalStepCanvas" class="w-full h-52 sm:h-60 rounded-xl"></canvas>
+        <div class="flex flex-wrap items-center justify-between w-full mt-2 px-1 gap-2 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400">
+              <span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Gauche (G)
+            </span>
+            <span class="flex items-center gap-1.5 font-bold text-orange-500">
+              <span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> Droit (D)
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="modalLeadToggleBtn" onclick="toggleModalLead()" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 font-bold text-[11px]">
+              Attaque : Droite (D)
+            </button>
+            <div id="modalBeatCounter" class="font-mono font-extrabold text-xs px-2.5 py-1 rounded-lg bg-blue-600 text-white">
+              Temps : 1 / 4
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OUTILS D'ÉTUDE : VITESSE FINE & MODE TEMPS PAR TEMPS -->
+      <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 mb-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🐢 Vitesse d'étude :</span>
+          <div class="flex items-center gap-1" id="modalSpeedButtons">
+            <button data-speed="0.25" class="modal-speed-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,25×</button>
+            <button data-speed="0.5" class="modal-speed-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,5×</button>
+            <button data-speed="0.75" class="modal-speed-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,75×</button>
+            <button data-speed="1" class="modal-speed-btn active px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white">1×</button>
+          </div>
+        </div>
+
+        <!-- Contrôle Temps par temps (Pause / Précédent / Suivant) -->
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-700">
+          <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🎯 Décomposition :</span>
+          <div class="flex items-center gap-1.5">
+            <button onclick="stepModalBeat(-1)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">
+              ⏮ Temps -1
+            </button>
+            <button id="modalPauseToggleBtn" onclick="toggleModalPause()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold">
+              ⏸ Figer / Pause
+            </button>
+            <button onclick="stepModalBeat(1)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">
+              Temps +1 ⏭
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p id="modalStepDesc" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-3 leading-relaxed"></p>
+
+      <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl p-3 mb-4 text-xs text-amber-900 dark:text-amber-200">
+        <strong>Conseil sécurité EPS :</strong> <span id="modalStepTip"></span>
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button onclick="closeStepModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-xs sm:text-sm">
+          Fermer
+        </button>
+        <button id="modalAddBtn" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md flex items-center gap-2">
+          <span>+ Ajouter au Bloc actif</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EN-TÊTE PRINCIPAL + SÉLECTEUR RAPIDE DE GROUPE & BLOC ACTIF -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Logo -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-orange-500 flex items-center justify-center text-white font-black text-lg shadow-md">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="13" width="18" height="5" rx="1.5" />
+            <path d="M6 18v2M18 18v2" />
+            <path d="M8 9c0-2 1.5-3 1.5-3S11 7 11 9s-1.5 2-1.5 2S8 11 8 9z" fill="currentColor" />
+            <path d="M13 6c0-2 1.5-3 1.5-3S16 4 16 6s-1.5 2-1.5 2S13 8 13 6z" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-black text-base sm:text-lg tracking-tight leading-none">StepLab <span class="text-blue-600 dark:text-blue-400">EPS</span></h1>
+          <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400">1 Bloc = 1 Formation</p>
+        </div>
+      </div>
+
+      <!-- Navigation Principale Desktop -->
+      <nav class="hidden md:flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/70 dark:border-slate-700/70">
+        <button data-tab="catalog" class="nav-btn active px-3.5 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all flex items-center gap-1.5">
+          <span>👟</span> Catalogue (46)
+        </button>
+        <button data-tab="blocks" class="nav-btn px-3.5 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all flex items-center gap-1.5">
+          <span>🧩</span> Blocs & Formations
+          <span id="navBlocksCountBadge" class="px-1.5 py-0.2 text-xs rounded-full bg-blue-600 text-white font-extrabold">5</span>
+        </button>
+        <button data-tab="groups" class="nav-btn px-3.5 py-2 rounded-xl text-xs lg:text-sm font-bold transition-all flex items-center gap-1.5">
+          <span>👥</span> Groupes & Éval
+        </button>
+      </nav>
+
+      <!-- Contexte Groupe Actif + Actions PWA / Thème -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <select id="headerGroupSelector" title="Groupe actif" class="max-w-[130px] sm:max-w-[180px] text-xs font-extrabold px-2.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70 outline-none truncate">
+          <!-- Rempli par JS -->
+        </select>
+        <button onclick="openPwaModal()" title="Installer l'application PWA" class="p-2 sm:px-2.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1">
+          <span>📲</span> <span class="hidden lg:inline">PWA</span>
+        </button>
+        <button id="themeToggleBtn" title="Changer le contraste / thème" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENU PRINCIPAL -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-4 pb-24 md:pb-10 no-print">
+
+    <!-- ===================================================================== -->
+    <!-- ONGLET 1 : CATALOGUE DES 46 PAS + VITESSE D'ÉTUDE FINESSE 0.25x-1x    -->
+    <!-- ===================================================================== -->
+    <section id="tab-catalog" class="tab-section space-y-4">
+      <!-- Bannière d'info & Contrôle de vitesse d'étude globale -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg sm:text-xl font-extrabold">Catalogue des 46 Pas de Step</h2>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300" id="catalogCountBadge">46 pas</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Ajoutez directement un pas dans le <strong class="text-blue-600 dark:text-blue-400" id="catalogTargetBlockLabel">Bloc 1</strong> du groupe actif, ou cliquez sur un pas pour l'étudier <strong>temps par temps</strong>.
+          </p>
+        </div>
+
+        <!-- Légende Pieds + Sélecteur rapide de vitesse d'étude (0.25x à 1x) -->
+        <div class="flex flex-wrap items-center gap-3 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+          <div class="flex items-center gap-3 text-xs font-bold">
+            <span class="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+              <span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Gauche
+            </span>
+            <span class="flex items-center gap-1 text-orange-500">
+              <span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> Droit
+            </span>
+          </div>
+          <div class="h-4 w-px bg-slate-300 dark:bg-slate-600 hidden sm:block"></div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">🐢 Vitesse :</span>
+            <div class="flex items-center gap-1" id="catalogSpeedButtons">
+              <button data-speed="0.25" class="cat-speed-btn px-2 py-1 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,25×</button>
+              <button data-speed="0.5" class="cat-speed-btn px-2 py-1 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,5×</button>
+              <button data-speed="0.75" class="cat-speed-btn px-2 py-1 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,75×</button>
+              <button data-speed="1" class="cat-speed-btn active px-2 py-1 rounded-lg text-xs font-extrabold bg-blue-600 text-white">1×</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recherche & Filtres -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="relative sm:col-span-2 lg:col-span-1">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+            <input type="text" id="searchStepInput" placeholder="Rechercher un pas (ex: V-Step, Mambo...)"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-950 text-sm outline-none transition" />
+          </div>
+
+          <select id="filterCategory" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 text-sm font-medium outline-none">
+            <option value="ALL">Toutes les familles (6)</option>
+            <option value="Bases 4 temps">1. Bases 4 temps</option>
+            <option value="Élévations & Repeaters">2. Élévations & Repeaters</option>
+            <option value="Traversées & Latéraux">3. Traversées & Latéraux</option>
+            <option value="Rotations & Pivots">4. Rotations & Pivots</option>
+            <option value="Syncopés">5. Pas Syncopés</option>
+            <option value="Athlétiques & Pliométrie">6. Athlétiques & Pliométrie</option>
+          </select>
+
+          <select id="filterLevel" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 text-sm font-medium outline-none">
+            <option value="ALL">Tous les niveaux</option>
+            <option value="Débutant">🟢 Débutant</option>
+            <option value="Intermédiaire">🟠 Intermédiaire</option>
+            <option value="Avancé">🔴 Avancé</option>
+          </select>
+
+          <select id="filterBeats" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 text-sm font-medium outline-none">
+            <option value="ALL">Tous les temps (2, 4, 8)</option>
+            <option value="2">2 temps</option>
+            <option value="4">4 temps</option>
+            <option value="8">8 temps</option>
+          </select>
+        </div>
+
+        <!-- Pills rapides -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+          <button data-cat="ALL" class="cat-pill active shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white">Tous (46)</button>
+          <button data-cat="Bases 4 temps" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Bases 4 temps</button>
+          <button data-cat="Élévations & Repeaters" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Élévations & Repeaters</button>
+          <button data-cat="Traversées & Latéraux" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Traversées & Latéraux</button>
+          <button data-cat="Rotations & Pivots" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Rotations & Pivots</button>
+          <button data-cat="Syncopés" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Syncopés</button>
+          <button data-cat="Athlétiques & Pliométrie" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Athlétiques & Pliométrie</button>
+        </div>
+      </div>
+
+      <!-- Grille des 46 cartes -->
+      <div id="stepsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <!-- Injecté par JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ONGLET 2 : ARCHITECTURE « 1 BLOC = 1 FORMATION » (5 À 6 BLOCS)        -->
+    <!-- ===================================================================== -->
+    <section id="tab-blocks" class="tab-section hidden space-y-4">
+
+      <!-- Bandeau récapitulatif de la chorégraphie complète du groupe (5-6 blocs) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base sm:text-lg font-extrabold" id="blocksGroupTitle">Chorégraphie — Groupe 1</h2>
+              <span id="fullChoreoSummaryBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 text-xs font-extrabold">
+                5 blocs • 160 temps (~1 min 15)
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Règle EPS : <strong>1 Bloc musical = 1 Formation spatiale</strong>. Construisez vos 5 à 6 blocs puis lancez la lecture complète.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="addBlockToActiveGroup()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow">
+              + Ajouter un Bloc
+            </button>
+            <button onclick="printCompleteRouteSheet()" class="px-3 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:opacity-90 text-white font-bold text-xs flex items-center gap-1.5">
+              <span>🖨️</span> Fiche de route complète (Blocs + Formations)
+            </button>
+          </div>
+        </div>
+
+        <!-- Barre d'onglets rapide des Blocs (Bloc 1 ... Bloc 6) -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1" id="blocksTabsBar">
+          <!-- Injecté par JS -->
+        </div>
+      </div>
+
+      <!-- ESPACE PRINCIPAL DU BLOC ACTIF + LECTEUR CHORÉGRAPHIQUE -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- COLONNE GAUCHE (5 cols) : LECTEUR ANIMÉ (BLOC ISOLÉ OU ENCHAÎNEMENT COMPLET) -->
+        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm lg:sticky lg:top-20 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold">Lecteur Chorégraphique</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Synchronise les pas et les changements de formation</p>
+            </div>
+            <div id="playerMetronomeDot" class="w-4 h-4 rounded-full bg-slate-300 dark:bg-slate-700 transition-colors"></div>
+          </div>
+
+          <!-- Sélecteur de Mode de Lecture : Bloc isolé vs Chorégraphie complète -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+            <button id="modeSingleBlockBtn" onclick="setPlaybackScope('block')" class="py-2 px-2.5 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm transition">
+              🔁 Bloc actif seul
+            </button>
+            <button id="modeAllBlocksBtn" onclick="setPlaybackScope('all')" class="py-2 px-2.5 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300 transition">
+              🎬 Enchaînement (Tous les blocs)
+            </button>
+          </div>
+
+          <!-- Zone Visuelle Double : Canvas Pas (gauche) + Mini-Carte Formation en direct (droite) -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-100 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 p-2.5">
+            <!-- Canvas Pas -->
+            <div class="sm:col-span-7 flex flex-col">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 text-center mb-1">Exécution du pas</div>
+              <canvas id="choreoPlayerCanvas" class="w-full h-44 rounded-xl"></canvas>
+            </div>
+            <!-- Mini-carte Formation Synchronisée -->
+            <div class="sm:col-span-5 flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-2">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 text-center truncate mb-1" id="miniStageFormationTitle">
+                Formation Bloc 1
+              </div>
+              <div id="miniStagePreview" class="relative flex-1 min-h-[140px] rounded-lg bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700 overflow-hidden">
+                <div class="absolute top-0 inset-x-0 text-[8px] font-bold text-center bg-slate-200/70 dark:bg-slate-800 text-slate-500">PUBLIC</div>
+                <div id="miniStageDots" class="absolute inset-0"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bandeau d'état en direct (Bloc en cours + Pas + Temps) -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/80 px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-orange-500" id="playerActiveBlockBadge">Bloc 1</div>
+              <div id="playerCurrentStepName" class="font-extrabold text-sm truncate text-slate-900 dark:text-white">Prêt</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Temps</div>
+              <div id="playerBeatDisplay" class="font-mono font-black text-base text-blue-600 dark:text-blue-400">1 / 32</div>
+            </div>
+          </div>
+
+          <!-- Contrôles Lecture / Pause / Temps par temps / Stop -->
+          <div class="grid grid-cols-4 gap-1.5">
+            <button id="playChoreoBtn" class="col-span-2 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow flex items-center justify-center gap-1.5">
+              <span>▶</span> <span id="playBtnLabel">Lecture</span>
+            </button>
+            <button onclick="stepChoreoBeat(-1)" title="Reculer d'un temps" class="py-2.5 px-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-extrabold text-xs">
+              ⏮ -1t
+            </button>
+            <button id="stopChoreoBtn" class="py-2.5 px-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 font-extrabold text-xs">
+              ⏹ Stop
+            </button>
+          </div>
+
+          <!-- Réglage Vitesse d'étude (0.25x à 1x) + BPM + Métronome -->
+          <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 border border-slate-200/70 dark:border-slate-700/70 space-y-3">
+            <!-- Vitesse d'étude -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold">🐢 Vitesse d'étude :</span>
+              <div class="flex items-center gap-1" id="playerSpeedButtons">
+                <button data-speed="0.25" class="player-speed-btn px-2 py-1 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,25×</button>
+                <button data-speed="0.5" class="player-speed-btn px-2 py-1 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,5×</button>
+                <button data-speed="0.75" class="player-speed-btn px-2 py-1 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">0,75×</button>
+                <button data-speed="1" class="player-speed-btn active px-2 py-1 rounded-lg text-xs font-extrabold bg-blue-600 text-white">1×</button>
+              </div>
+            </div>
+
+            <!-- BPM -->
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span>Cadence musicale (BPM)</span>
+                <span id="bpmValueLabel" class="text-blue-600 dark:text-blue-400 font-mono">128 BPM</span>
+              </div>
+              <input type="range" id="bpmSlider" min="90" max="142" value="128" class="w-full accent-blue-600 cursor-pointer" />
+            </div>
+
+            <!-- Options sonores & boucle -->
+            <div class="flex items-center justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs">
+              <label class="flex items-center gap-1.5 cursor-pointer font-bold">
+                <input type="checkbox" id="soundMetronomeToggle" class="w-4 h-4 rounded accent-blue-600" checked />
+                <span>🔊 Métronome sonore</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-500">
+                <input type="checkbox" id="loopChoreoToggle" class="w-4 h-4 rounded accent-blue-600" checked />
+                <span>Boucle</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLONNE DROITE (7 cols) : ÉDITION DU BLOC ACTIF + SA FORMATION SPATIALE -->
+        <div class="lg:col-span-7 space-y-4">
+
+          <!-- En-tête du Bloc Actif (Titre, Suppression, Compteur 32 temps) -->
+          <div id="beatCounterBanner" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-2 border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                <span id="activeBlockNumberBadge" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-black text-xs shrink-0">BLOC 1</span>
+                <input type="text" id="activeBlockNameInput" placeholder="Nom du bloc (ex: Entrée en ligne)"
+                  class="w-full px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-extrabold text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="duplicateActiveBlock()" title="Dupliquer ce bloc" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold">
+                  ⧉ Dupliquer bloc
+                </button>
+                <button onclick="deleteActiveBlock()" title="Supprimer ce bloc" class="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-xs font-bold">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            <!-- Jauge des 32 temps du bloc actif -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span id="blockStatusMessage" class="font-semibold text-slate-600 dark:text-slate-300">Objectif du bloc : 32 temps</span>
+                <span class="font-black text-blue-600 dark:text-blue-400"><span id="totalBeatsCount">0</span> / 32 temps</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="beatsProgressBar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARTE 1 : FORMATION SPATIALE PROPRE À CE BLOC -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-extrabold text-sm flex items-center gap-1.5">
+                  🗺️ Formation Spatiale du <span id="stageBlockLabel" class="text-blue-600 dark:text-blue-400">Bloc 1</span>
+                </h3>
+                <p class="text-[11px] text-slate-500">Glissez chaque élève/step ou choisissez une figure géométrique.</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="copyPrevBlockFormation()" id="copyPrevFormationBtn" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100">
+                  📋 Copier formation préc.
+                </button>
+                <button onclick="rotateSelectedStepOnStage()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold">
+                  🔄 +45°
+                </button>
+              </div>
+            </div>
+
+            <!-- Formations géométriques rapides -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="applyFormation('line')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold">➖ Ligne</button>
+              <button onclick="applyFormation('v')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold">🔽 En V</button>
+              <button onclick="applyFormation('staggered')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold">💠 Quinconce</button>
+              <button onclick="applyFormation('diagonal')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold">📐 Diagonale</button>
+              <button onclick="applyFormation('circle')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold">⭕ Cercle</button>
+              <button onclick="applyFormation('face')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-bold">↔️ Face à face</button>
+            </div>
+
+            <!-- Scène interactive tactile -->
+            <div id="stageArena" class="relative w-full h-64 sm:h-72 rounded-2xl bg-slate-100 dark:bg-slate-950 border-2 border-dashed border-slate-300 dark:border-slate-700 overflow-hidden select-none touch-none">
+              <div class="absolute top-0 inset-x-0 py-1 bg-gradient-to-r from-blue-600/15 via-indigo-600/20 to-orange-500/15 border-b border-slate-300/60 dark:border-slate-700/60 text-center text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 pointer-events-none">
+                👀 Face Public / Jury EPS / Miroir
+              </div>
+              <div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(#64748b 1px, transparent 1px); background-size: 22px 22px;"></div>
+              <div id="stageStepsContainer" class="absolute inset-0">
+                <!-- Steps déplaçables du bloc actif -->
+              </div>
+            </div>
+
+            <!-- Note de transition entre blocs -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+              <label class="text-xs font-bold text-slate-500 shrink-0">🔀 Note de transition :</label>
+              <input type="text" id="blockTransitionNoteInput" placeholder="Ex: 4 temps de marche pivotée pour passer de la ligne au V..."
+                class="w-full px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium outline-none focus:border-blue-500 border border-transparent" />
+            </div>
+          </div>
+
+          <!-- CARTE 2 : PAS DE STEP DU BLOC ACTIF -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-extrabold text-sm">👟 Enchaînement des pas du Bloc</h3>
+              <button onclick="clearActiveBlockSteps()" class="text-xs font-bold text-rose-600 hover:underline">Vider les pas du bloc</button>
+            </div>
+
+            <!-- Ajout rapide d'un pas dans le bloc actif -->
+            <div class="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl">
+              <select id="quickAddStepSelect" class="flex-1 min-w-[160px] text-xs font-semibold px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none">
+                <!-- Rempli par JS -->
+              </select>
+              <select id="quickAddLeadSelect" class="text-xs font-semibold px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                <option value="R">Droite (D)</option>
+                <option value="L">Gauche (G)</option>
+                <option value="ALT">Alterné (D+G)</option>
+              </select>
+              <button onclick="quickAddStep()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow">
+                + Ajouter
+              </button>
+            </div>
+
+            <!-- Liste des pas du bloc actif -->
+            <div id="choreoTimelineList" class="space-y-2">
+              <!-- Injecté par JS -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ONGLET 3 : GESTION DES GROUPES, ÉLÈVES, ÉVALUATION EPS & EXPORT JSON  -->
+    <!-- ===================================================================== -->
+    <section id="tab-groups" class="tab-section hidden space-y-5">
+
+      <!-- En-tête Gestion de classe & Import/Export -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold">Gestion des Groupes & Évaluation EPS</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Organisez les équipes (jusqu'à 6 élèves/groupe), évaluez les prestations et exportez les données de la classe.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="addNewGroup()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow">
+              + Nouveau Groupe
+            </button>
+            <button onclick="autoDistributeStudents()" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs border border-indigo-200/60 dark:border-indigo-800/60">
+              🎲 Répartir élèves auto
+            </button>
+            <button onclick="exportAllDataJSON()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold text-xs">
+              📤 Export JSON
+            </button>
+            <label class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold text-xs cursor-pointer">
+              📥 Import JSON
+              <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importAllDataJSON(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Ajout d'élèves -->
+        <div class="bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3.5 border border-slate-200/70 dark:border-slate-700/70 space-y-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="studentNameInput" placeholder="Prénom(s) d'élève(s) séparés par des virgules (ex: Léa, Lucas, Inès...)"
+              class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus:border-blue-500" />
+            <select id="targetGroupSelect" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              <!-- Rempli par JS -->
+            </select>
+            <button onclick="addStudentsFromInput()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white font-bold text-xs hover:opacity-90">
+              + Ajouter élève(s)
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-500 font-semibold">Élèves sans groupe :</span>
+            <div id="unassignedStudentsPool" class="flex flex-wrap gap-1.5">
+              <!-- Badges élèves -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Onglets des groupes -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1" id="groupTabsContainer">
+        <!-- Injecté par JS -->
+      </div>
+
+      <!-- Détails du Groupe Actif & Grille Évaluation EPS -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Composition & Synthèse des Blocs (5 cols) -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <input type="text" id="activeGroupNameInput" class="font-extrabold text-base bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl w-full outline-none focus:ring-2 focus:ring-blue-500" />
+              <button onclick="deleteActiveGroup()" title="Supprimer ce groupe" class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-xs font-bold">
+                🗑️
+              </button>
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-bold text-slate-500">Élèves du groupe (<span id="groupMemberCount">0</span>/6)</span>
+                <span class="text-[11px] text-slate-400">Automatiquement placés sur les formations</span>
+              </div>
+              <div id="activeGroupMembersList" class="flex flex-wrap gap-1.5">
+                <!-- Badges membres -->
+              </div>
+            </div>
+
+            <!-- Aperçu rapide des 5-6 blocs du groupe -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">Structure de la chorégraphie :</span>
+                <button onclick="switchTab('blocks')" class="text-xs font-bold text-blue-600 hover:underline">Éditer les blocs →</button>
+              </div>
+              <div id="groupBlocksOverviewList" class="space-y-1.5 text-xs">
+                <!-- Injecté par JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grille d'évaluation EPS sur 20 points (7 cols) -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-extrabold text-base flex items-center gap-1.5">📋 Grille d'Évaluation / Passage EPS</h3>
+              <p class="text-xs text-slate-500">Barème sur 20 points (5 critères × 4 points)</p>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-black text-lg" id="groupTotalScore">
+              0 / 20
+            </div>
+          </div>
+
+          <div id="evaluationCriteriaList" class="space-y-2.5 text-xs">
+            <!-- Critères injectés par JS -->
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2">
+            <button onclick="printCompleteRouteSheet()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs shadow">
+              🖨️ Imprimer la fiche du groupe
+            </button>
+            <button onclick="resetGroupEval()" class="text-xs font-bold text-slate-500 hover:text-slate-700 underline">Réinitialiser les notes</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BARRE DE NAVIGATION MOBILE FIXE EN BAS -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around no-print">
+    <button data-tab="catalog" class="nav-btn active flex-1 py-2 rounded-xl flex flex-col items-center gap-0.5 text-xs font-bold">
+      <span class="text-lg leading-none">👟</span>
+      <span>Catalogue (46)</span>
+    </button>
+    <button data-tab="blocks" class="nav-btn flex-1 py-2 rounded-xl flex flex-col items-center gap-0.5 text-xs font-bold relative">
+      <span class="text-lg leading-none">🧩</span>
+      <span>Blocs & Formations</span>
+      <span id="mobileBlocksCountBadge" class="absolute top-1 right-5 px-1.5 text-[10px] rounded-full bg-blue-600 text-white font-extrabold">5</span>
+    </button>
+    <button data-tab="groups" class="nav-btn flex-1 py-2 rounded-xl flex flex-col items-center gap-0.5 text-xs font-bold">
+      <span class="text-lg leading-none">👥</span>
+      <span>Groupes & Éval</span>
+    </button>
+  </nav>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT : BASE DES 46 PAS, MOTEUR 60FPS, 1 BLOC = 1 FORMATION        -->
+  <!-- ======================================================================= -->
+  <script>
+    /*************************************************************************
+     * 1. CONFIGURATION PWA (MANIFESTE DYNAMIQUE + SERVICE WORKER OFFLINE)
+     *************************************************************************/
+    (function setupPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#1e293b"/><rect x="76" y="290" width="360" height="90" rx="24" fill="#38bdf8"/><ellipse cx="195" cy="195" rx="34" ry="56" transform="rotate(-12 195 195)" fill="#2563eb"/><ellipse cx="315" cy="165" rx="34" ry="56" transform="rotate(12 315 165)" fill="#f97316"/></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+
+      const manifest = {
+        name: "StepLab EPS - Blocs, Formations & Pas Animés",
+        short_name: "StepLab EPS",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        description: "Application EPS : 46 pas de step animés avec ralenti et mode temps par temps, construction par blocs (1 Bloc = 1 Formation).",
+        icons: [
+          { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+
+      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+        const swCode = `
+          self.addEventListener('install', e => self.skipWaiting());
+          self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+          self.addEventListener('fetch', e => {
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('nativeInstallBtn')?.classList.remove('hidden');
+    });
+
+    document.getElementById('nativeInstallBtn')?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      closePwaModal();
+    });
+
+    function openPwaModal() { document.getElementById('pwaModal').classList.remove('hidden'); }
+    function closePwaModal() { document.getElementById('pwaModal').classList.add('hidden'); }
+
+    /*************************************************************************
+     * 2. BASE DE DONNÉES COMPLÈTE : 46 PAS DE STEP AVEC TRAJECTOIRES SPATIALES
+     *************************************************************************/
+    const STEPS_DB = [
+      // --- 1. BASES 4 TEMPS (8 pas) ---
+      {
+        id: 'basic', name: 'Basic Step (Pas de base)', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Monter pied attaque sur le step, monter second pied, redescendre pied attaque au sol, puis second pied.',
+        tip: 'Poser tout le pied (talon inclus) au centre du plateau sans bruit.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.0, onStep: true }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.0, onStep: true }, R: { x: 0.22, y: 0.62 }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'v-step', name: 'V-Step (Pas en V)', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Monter pieds très écartés aux extrémités du step (ouverture), redescendre pieds serrés au sol (fermeture).',
+        tip: 'Fléchir légèrement les genoux à la montée et garder le buste droit.',
+        frames: [
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.48, y: 0.0, onStep: true, angle: 15 }, active: 'R' },
+          { L: { x: -0.48, y: 0.0, onStep: true, angle: -15 }, R: { x: 0.48, y: 0.0, onStep: true, angle: 15 }, active: 'L' },
+          { L: { x: -0.48, y: 0.0, onStep: true, angle: -15 }, R: { x: 0.18, y: 0.62 }, active: 'R' },
+          { L: { x: -0.18, y: 0.62 }, R: { x: 0.18, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'a-step', name: 'A-Step (Pas en A)', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Monter pieds serrés au centre du step, descendre pieds largement écartés de part et d’autre au sol.',
+        tip: 'Contrôler la réception large au sol en amortissant sur l’avant-pied.',
+        frames: [
+          { L: { x: -0.45, y: 0.62 }, R: { x: 0.14, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.14, y: 0.0, onStep: true }, R: { x: 0.14, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.14, y: 0.0, onStep: true }, R: { x: 0.48, y: 0.62 }, active: 'R' },
+          { L: { x: -0.48, y: 0.62 }, R: { x: 0.48, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'alt-tap', name: 'Tap Up / Tap Down', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Monter pied droit, taper la pointe gauche sur le step sans transfert de poids, redescendre gauche puis taper droit au sol.',
+        tip: 'Le tap permet de changer naturellement de jambe d’attaque !',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.05, onStep: true, tap: true }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62, tap: true }, active: 'R' }
+        ]
+      },
+      {
+        id: 'wide-step', name: 'Wide Basic (Pas large)', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Basic step effectué avec un écartement large constant, tant sur le plateau qu’au sol.',
+        tip: 'Aligner les genoux dans l’axe des pointes de pieds.',
+        frames: [
+          { L: { x: -0.45, y: 0.62 }, R: { x: 0.45, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.45, y: 0.0, onStep: true }, R: { x: 0.45, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.45, y: 0.0, onStep: true }, R: { x: 0.45, y: 0.62 }, active: 'R' },
+          { L: { x: -0.45, y: 0.62 }, R: { x: 0.45, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'march-top', name: 'March on Top (Marche sur step)', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Quatre appuis dynamiques sur place sur le plateau avec balancier actif des bras.',
+        tip: 'Idéal pour temporiser ou préparer un changement de direction.',
+        frames: [
+          { L: { x: -0.2, y: 0.02, onStep: true }, R: { x: 0.2, y: -0.04, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.04, onStep: true }, R: { x: 0.2, y: 0.02, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.02, onStep: true }, R: { x: 0.2, y: -0.04, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.04, onStep: true }, R: { x: 0.2, y: 0.02, onStep: true }, active: 'L' }
+        ]
+      },
+      {
+        id: 'step-touch', name: 'Step Touch (Pas chassé simple)', category: 'Bases 4 temps', level: 'Débutant', beats: 4,
+        desc: 'Déplacement latéral sur le step : un pied avance sur le côté, l’autre vient le rejoindre en tapant.',
+        tip: 'Bien fléchir sur la jambe d’appui lors du déplacement latéral.',
+        frames: [
+          { L: { x: -0.42, y: 0.0, onStep: true }, R: { x: 0.35, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: 0.15, y: 0.0, onStep: true, tap: true }, R: { x: 0.35, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.35, y: 0.0, onStep: true }, R: { x: 0.35, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.35, y: 0.0, onStep: true }, R: { x: -0.15, y: 0.0, onStep: true, tap: true }, active: 'R' }
+        ]
+      },
+      {
+        id: 'double-step-touch', name: 'Double Step Touch (8 temps)', category: 'Bases 4 temps', level: 'Débutant', beats: 8,
+        desc: 'Deux pas chassés vers la droite suivis de deux pas chassés vers la gauche devant ou sur le step.',
+        tip: 'Amplitude maîtrisée pour rester dans l’axe du plateau.',
+        frames: [
+          { L: { x: -0.45, y: 0.6 }, R: { x: -0.15, y: 0.6 }, active: 'R' },
+          { L: { x: -0.1, y: 0.6 }, R: { x: 0.15, y: 0.6 }, active: 'L' },
+          { L: { x: 0.15, y: 0.6 }, R: { x: 0.45, y: 0.6 }, active: 'R' },
+          { L: { x: 0.3, y: 0.6, tap: true }, R: { x: 0.45, y: 0.6 }, active: 'L' },
+          { L: { x: 0.15, y: 0.6 }, R: { x: 0.45, y: 0.6 }, active: 'L' },
+          { L: { x: -0.15, y: 0.6 }, R: { x: 0.1, y: 0.6 }, active: 'R' },
+          { L: { x: -0.45, y: 0.6 }, R: { x: -0.15, y: 0.6 }, active: 'L' },
+          { L: { x: -0.45, y: 0.6 }, R: { x: -0.3, y: 0.6, tap: true }, active: 'R' }
+        ]
+      },
+
+      // --- 2. ÉLÉVATIONS & REPEATERS (9 pas) ---
+      {
+        id: 'knee-lift', name: 'Knee Lift (Élévation genou)', category: 'Élévations & Repeaters', level: 'Débutant', beats: 4,
+        desc: 'Monter pied droit sur le step, monter le genou gauche à 90°, reposer gauche au sol puis droit au sol.',
+        tip: 'Gainer les abdominaux et ne pas cambrer le dos lors du lever de genou.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.18, air: 'knee' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'repeater-knee', name: 'Repeater Knee (Triple genou)', category: 'Élévations & Repeaters', level: 'Intermédiaire', beats: 8,
+        desc: 'Monter pied droit et enchaîner 3 élévations consécutives du genou gauche avant de redescendre.',
+        tip: 'Garder la jambe d’appui légèrement fléchie et souple sur les 3 impulsions.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.2, air: 'knee' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.45, tap: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: -0.2, air: 'knee' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.45, tap: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: -0.2, air: 'knee' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'hamstring-curl', name: 'Hamstring Curl (Talon-fesse)', category: 'Élévations & Repeaters', level: 'Débutant', beats: 4,
+        desc: 'Monter pied droit, fléchir la jambe gauche en ramenant le talon vers la fesse, redescendre.',
+        tip: 'Garder les deux genoux proches l’un de l’autre (ne pas avancer le genou).',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.22, air: 'curl' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'repeater-curl', name: 'Repeater Curl (Triple talon-fesse)', category: 'Élévations & Repeaters', level: 'Intermédiaire', beats: 8,
+        desc: 'Trois flexions talon-fesse consécutives de la jambe libre en appui sur le step.',
+        tip: 'Coordonner le tirage des bras vers l’arrière à chaque talon-fesse.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.22, air: 'curl' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.5, tap: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.22, air: 'curl' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.5, tap: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.22, air: 'curl' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'side-leg-lift', name: 'Side Leg Lift (Abduction latérale)', category: 'Élévations & Repeaters', level: 'Débutant', beats: 4,
+        desc: 'Monter pied droit, élever la jambe gauche tendue sur le côté (moyen fessier), puis redescendre.',
+        tip: 'Garder le buste parfaitement vertical sans pencher sur le côté.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.68, y: 0.0, air: 'side' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'glute-kickback', name: 'Glute Kickback (Extension arrière)', category: 'Élévations & Repeaters', level: 'Débutant', beats: 4,
+        desc: 'Monter pied droit, tendre la jambe gauche vers l’arrière en contractant le grand fessier, redescendre.',
+        tip: 'Amplitude modérée vers l’arrière pour protéger les lombaires.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.45, air: 'back' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'front-kick', name: 'Front Kick (Coup de pied avant)', category: 'Élévations & Repeaters', level: 'Intermédiaire', beats: 4,
+        desc: 'Monter pied droit, lancer la jambe gauche tendue vers l’avant à hauteur de hanche, redescendre.',
+        tip: 'Ne pas verrouiller brutalement le genou lors du coup de pied.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.45, air: 'kick' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'side-kick', name: 'Side Kick (Coup de pied latéral)', category: 'Élévations & Repeaters', level: 'Intermédiaire', beats: 4,
+        desc: 'Monter pied droit, armer et tendre la jambe gauche sur le côté avec pied flex, redescendre.',
+        tip: 'Regarder dans la direction du coup de pied et gainer la sangle abdominale.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.78, y: -0.05, air: 'kick', angle: -90 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'combo-repeater', name: 'Combo Repeater (Genou-Curl-Kick)', category: 'Élévations & Repeaters', level: 'Avancé', beats: 8,
+        desc: 'Enchaîner sur un seul appui : 1 genou, 1 talon-fesse et 1 kick avant en 8 temps.',
+        tip: 'Exige un excellent équilibre sur la jambe d’appui et une fixation du buste.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.2, air: 'knee' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.45, tap: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.22, air: 'curl' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.45, tap: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: -0.45, air: 'kick' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+
+      // --- 3. TRAVERSÉES & LATÉRAUX (8 pas) ---
+      {
+        id: 'over-the-top', name: 'Over the Top (Traversée latérale)', category: 'Traversées & Latéraux', level: 'Débutant', beats: 4,
+        desc: 'De profil à côté du step : monter pied proche, monter second pied, descendre de l’autre côté au sol.',
+        tip: 'Bien lever les pieds pour ne pas accrocher le bord latéral du step.',
+        frames: [
+          { L: { x: -0.78, y: 0.1 }, R: { x: -0.22, y: 0.0, onStep: true, angle: 90 }, active: 'R' },
+          { L: { x: 0.22, y: 0.0, onStep: true, angle: 90 }, R: { x: -0.22, y: 0.0, onStep: true, angle: 90 }, active: 'L' },
+          { L: { x: 0.22, y: 0.0, onStep: true, angle: 90 }, R: { x: 0.78, y: 0.0, angle: 90 }, active: 'R' },
+          { L: { x: 0.78, y: 0.2, angle: 90 }, R: { x: 0.78, y: -0.1, angle: 90 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'across-the-top', name: 'Across the Top (Traversée avant/arrière)', category: 'Traversées & Latéraux', level: 'Débutant', beats: 4,
+        desc: 'Face au step : monter droit, monter gauche, redescendre droit et gauche derrière le step (de l’autre côté).',
+        tip: 'Vérifier que l’espace derrière le step est totalement dégagé.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.0, onStep: true }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.0, onStep: true }, R: { x: 0.22, y: -0.62 }, active: 'R' },
+          { L: { x: -0.22, y: -0.62 }, R: { x: 0.22, y: -0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'straddle', name: 'Straddle (Chevauchement)', category: 'Traversées & Latéraux', level: 'Intermédiaire', beats: 4,
+        desc: 'En partant sur le step, descendre un pied de chaque côté au sol (step entre les jambes), puis remonter.',
+        tip: 'Garder les pieds parallèles lors de la descente en chevauchement.',
+        frames: [
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.76, y: 0.0 }, active: 'R' },
+          { L: { x: -0.76, y: 0.0 }, R: { x: 0.76, y: 0.0 }, active: 'L' },
+          { L: { x: -0.76, y: 0.0 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' }
+        ]
+      },
+      {
+        id: 'basic-straddle', name: 'Basic & Straddle (8 temps)', category: 'Traversées & Latéraux', level: 'Intermédiaire', beats: 8,
+        desc: 'Monter sur le step (temps 1-2), descendre à cheval de chaque côté (3-4), remonter (5-6), redescendre devant (7-8).',
+        tip: 'Un grand classique des enchaînements scolaires niveau 2 !',
+        frames: [
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.76, y: 0.0 }, active: 'R' },
+          { L: { x: -0.76, y: 0.0 }, R: { x: 0.76, y: 0.0 }, active: 'L' },
+          { L: { x: -0.76, y: 0.0 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.62 }, active: 'R' },
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.2, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'l-step', name: 'L-Step (Pas en L - 8 temps)', category: 'Traversées & Latéraux', level: 'Intermédiaire', beats: 8,
+        desc: 'Monter droit, lever genou gauche et descendre sur le côté du step (forme un L), remonter et revenir devant.',
+        tip: 'Bien marquer le quart de tour au sommet du step avant de descendre sur le côté.',
+        frames: [
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.25, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: 0.0, y: -0.15, air: 'knee', angle: 45 }, R: { x: 0.25, y: 0.0, onStep: true, angle: 45 }, active: 'L' },
+          { L: { x: 0.78, y: -0.1, angle: 90 }, R: { x: 0.25, y: 0.0, onStep: true, angle: 90 }, active: 'L' },
+          { L: { x: 0.78, y: -0.1, angle: 90 }, R: { x: 0.78, y: 0.15, angle: 90 }, active: 'R' },
+          { L: { x: 0.25, y: 0.0, onStep: true, angle: 90 }, R: { x: 0.78, y: 0.15, angle: 90 }, active: 'L' },
+          { L: { x: 0.25, y: 0.0, onStep: true, angle: 45 }, R: { x: 0.0, y: -0.15, air: 'knee', angle: 45 }, active: 'R' },
+          { L: { x: 0.25, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.62 }, active: 'R' },
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.2, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'corner-to-corner', name: 'Corner to Corner (Diagonale)', category: 'Traversées & Latéraux', level: 'Débutant', beats: 4,
+        desc: 'Partir d’un angle bas pour monter en diagonale vers l’angle opposé avec un genou ou un tap.',
+        tip: 'Orienter les hanches vers la diagonale visée.',
+        frames: [
+          { L: { x: -0.55, y: 0.62 }, R: { x: 0.35, y: 0.0, onStep: true, angle: 30 }, active: 'R' },
+          { L: { x: 0.1, y: -0.18, air: 'knee', angle: 30 }, R: { x: 0.35, y: 0.0, onStep: true, angle: 30 }, active: 'L' },
+          { L: { x: 0.45, y: 0.62 }, R: { x: 0.35, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: 0.45, y: 0.62 }, R: { x: 0.65, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'side-lunge', name: 'Side Lunge (Fente latérale)', category: 'Traversées & Latéraux', level: 'Intermédiaire', beats: 4,
+        desc: 'Un pied fixe sur le step, l’autre pied vient toucher le sol loin sur le côté en fléchissant la jambe d’appui.',
+        tip: 'Pousser les fesses vers l’arrière et garder le genou d’appui au-dessus de la cheville.',
+        frames: [
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.15, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.82, y: 0.05, tap: true }, R: { x: 0.15, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.15, y: 0.0, onStep: true }, R: { x: 0.15, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.2, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'grapevine', name: 'Grapevine (Pas croisé latéral)', category: 'Traversées & Latéraux', level: 'Intermédiaire', beats: 4,
+        desc: 'Déplacement latéral devant le step : pas côté, croiser derrière, pas côté, monter sur le step ou tap.',
+        tip: 'Fluide et léger sur les appuis, idéal pour se déplacer d’un bout à l’autre du step.',
+        frames: [
+          { L: { x: -0.55, y: 0.6 }, R: { x: -0.2, y: 0.6 }, active: 'R' },
+          { L: { x: 0.05, y: 0.72 }, R: { x: -0.2, y: 0.6 }, active: 'L' },
+          { L: { x: 0.05, y: 0.72 }, R: { x: 0.35, y: 0.6 }, active: 'R' },
+          { L: { x: 0.45, y: 0.0, onStep: true, tap: true }, R: { x: 0.35, y: 0.6 }, active: 'L' }
+        ]
+      },
+
+      // --- 4. ROTATIONS & PIVOTS (8 pas) ---
+      {
+        id: 'turn-step', name: 'Turn Step (Pas tourné)', category: 'Rotations & Pivots', level: 'Intermédiaire', beats: 4,
+        desc: 'Monter en ouvrant le bassin d’un quart de tour, traverser le step et redescendre en pivotant pour changer de côté.',
+        tip: 'Tourner d’un seul bloc (épaules + bassin) pour éviter toute torsion du genou.',
+        frames: [
+          { L: { x: -0.35, y: 0.62 }, R: { x: -0.15, y: 0.0, onStep: true, angle: 45 }, active: 'R' },
+          { L: { x: 0.25, y: 0.0, onStep: true, angle: -45 }, R: { x: -0.15, y: 0.0, onStep: true, angle: 45 }, active: 'L' },
+          { L: { x: 0.25, y: 0.0, onStep: true, angle: -45 }, R: { x: 0.45, y: 0.62 }, active: 'R' },
+          { L: { x: 0.2, y: 0.62 }, R: { x: 0.45, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'pivot-turn', name: 'Pivot Turn (Demi-tour pivot)', category: 'Rotations & Pivots', level: 'Intermédiaire', beats: 4,
+        desc: 'Un pied posé sur le step, pousser pour effectuer un demi-tour sur la pointe du pied au sol.',
+        tip: 'Décoller légèrement le talon au sol pour que le pivot glisse sans frottement.',
+        frames: [
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.55, angle: 90 }, R: { x: 0.2, y: 0.0, onStep: true, angle: 90 }, active: 'L' },
+          { L: { x: -0.2, y: 0.62, angle: 180 }, R: { x: 0.2, y: 0.62, angle: 180 }, active: 'R' },
+          { L: { x: -0.2, y: 0.62, angle: 180 }, R: { x: 0.2, y: 0.62, angle: 180, tap: true }, active: 'L' }
+        ]
+      },
+      {
+        id: 'reverse-turn', name: 'Reverse Turn (Tour inversé)', category: 'Rotations & Pivots', level: 'Avancé', beats: 4,
+        desc: 'Monter en tournant le dos au step sur le 2e temps, puis redescendre en complétant la rotation.',
+        tip: 'Prendre un repère visuel fixe devant soi dès que possible (spot).',
+        frames: [
+          { L: { x: -0.35, y: 0.62 }, R: { x: -0.1, y: 0.0, onStep: true, angle: 60 }, active: 'R' },
+          { L: { x: 0.2, y: 0.0, onStep: true, angle: 180 }, R: { x: -0.1, y: 0.0, onStep: true, angle: 150 }, active: 'L' },
+          { L: { x: 0.2, y: 0.0, onStep: true, angle: 180 }, R: { x: 0.4, y: 0.62, angle: -45 }, active: 'R' },
+          { L: { x: 0.15, y: 0.62 }, R: { x: 0.4, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'turn-360', name: '360° Over (Tour complet - 8 temps)', category: 'Rotations & Pivots', level: 'Avancé', beats: 8,
+        desc: 'Traversée latérale intégrant une rotation complète à 360° sur le plateau du step.',
+        tip: 'Garder les bras proches du corps pendant la rotation pour accélérer l’équilibre.',
+        frames: [
+          { L: { x: -0.75, y: 0.1 }, R: { x: -0.25, y: 0.0, onStep: true, angle: 90 }, active: 'R' },
+          { L: { x: 0.0, y: 0.0, onStep: true, angle: 180 }, R: { x: -0.25, y: 0.0, onStep: true, angle: 135 }, active: 'L' },
+          { L: { x: 0.0, y: 0.0, onStep: true, angle: 270 }, R: { x: 0.3, y: 0.0, onStep: true, angle: 270 }, active: 'R' },
+          { L: { x: 0.3, y: 0.0, onStep: true, angle: 360 }, R: { x: 0.78, y: 0.0, angle: 90 }, active: 'L' },
+          { L: { x: 0.78, y: 0.2, angle: 90 }, R: { x: 0.78, y: -0.1, angle: 90 }, active: 'R' },
+          { L: { x: 0.78, y: 0.2, angle: 90 }, R: { x: 0.78, y: -0.1, angle: 90, tap: true }, active: 'L' },
+          { L: { x: 0.78, y: 0.2, angle: 90 }, R: { x: 0.78, y: -0.1, angle: 90 }, active: 'R' },
+          { L: { x: 0.78, y: 0.2, angle: 90 }, R: { x: 0.78, y: -0.1, angle: 90 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'box-step', name: 'Box Step (Pas en carré)', category: 'Rotations & Pivots', level: 'Intermédiaire', beats: 4,
+        desc: 'Croiser pied droit devant gauche sur le step, reculer gauche, décroiser droit au sol, rassembler gauche.',
+        tip: 'Dessiner un carré régulier avec ses 4 appuis.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: -0.18, y: 0.0, onStep: true, angle: -20 }, active: 'R' },
+          { L: { x: 0.22, y: 0.0, onStep: true, angle: 20 }, R: { x: -0.18, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: 0.22, y: 0.0, onStep: true }, R: { x: -0.22, y: 0.62 }, active: 'R' },
+          { L: { x: 0.22, y: 0.62 }, R: { x: -0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'jazz-square', name: 'Jazz Square (Carré jazz)', category: 'Rotations & Pivots', level: 'Intermédiaire', beats: 4,
+        desc: 'Variante stylisée du Box Step avec légère suspension et ouverture des épaules.',
+        tip: 'Accompagner le croisement d’un mouvement fluide des bras.',
+        frames: [
+          { L: { x: -0.25, y: 0.62 }, R: { x: -0.15, y: -0.05, onStep: true, angle: -25 }, active: 'R' },
+          { L: { x: 0.25, y: 0.05, onStep: true, angle: 25 }, R: { x: -0.15, y: -0.05, onStep: true }, active: 'L' },
+          { L: { x: 0.25, y: 0.05, onStep: true }, R: { x: -0.28, y: 0.65 }, active: 'R' },
+          { L: { x: 0.28, y: 0.65 }, R: { x: -0.28, y: 0.65 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'charleston', name: 'Charleston (8 temps)', category: 'Rotations & Pivots', level: 'Avancé', beats: 8,
+        desc: 'Monter droit, kick gauche devant, poser gauche derrière au sol, pointer pied droit derrière au sol.',
+        tip: 'Très chorégraphique : bien marquer l’alternance avant/arrière.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.45, air: 'kick' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.55 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.55 }, R: { x: 0.22, y: 0.85, tap: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.55 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.2, air: 'knee' }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'up-spin', name: 'Spin Turn (Pivot sur step)', category: 'Rotations & Pivots', level: 'Avancé', beats: 4,
+        desc: 'Monter pied droit sur le step, effectuer une rotation de 180° sur l’avant-pied et redescendre face au public.',
+        tip: 'Réserver aux élèves maîtrisant parfaitement le Turn Step.',
+        frames: [
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.1, y: 0.0, onStep: true, angle: 90 }, active: 'R' },
+          { L: { x: -0.15, y: 0.0, onStep: true, angle: 220 }, R: { x: 0.1, y: 0.0, onStep: true, angle: 180 }, active: 'L' },
+          { L: { x: -0.15, y: 0.0, onStep: true, angle: 360 }, R: { x: 0.2, y: 0.62 }, active: 'R' },
+          { L: { x: -0.2, y: 0.62 }, R: { x: 0.2, y: 0.62 }, active: 'L' }
+        ]
+      },
+
+      // --- 5. SYNCOPÉS (7 pas) ---
+      {
+        id: 'mambo', name: 'Mambo (1-et-2, 3-4)', category: 'Syncopés', level: 'Intermédiaire', beats: 4,
+        desc: 'Pied droit monte sur le step (1), transfert rapide sur gauche au sol (et), droit revient au sol (2-3-4).',
+        tip: 'Rythme syncopé : le pied gauche ne quitte presque pas le sol.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: -0.05, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.72 }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.58 }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'cha-cha-cha', name: 'Cha-Cha-Cha sur Step', category: 'Syncopés', level: 'Intermédiaire', beats: 4,
+        desc: 'Monter droit (1), monter gauche (2), triple pas rapide sur le plateau (3-et-4) avant de descendre.',
+        tip: 'Garder les genoux souples pour exécuter le triple appui rapide sans crispation.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.0, onStep: true }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.15, y: -0.05, onStep: true }, R: { x: 0.15, y: 0.05, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'mambo-cha-cha', name: 'Mambo Cha-Cha (8 temps)', category: 'Syncopés', level: 'Avancé', beats: 8,
+        desc: 'Combinaison d’un mambo avant sur le step suivi d’un chassé syncopé latéral au sol.',
+        tip: 'Très esthétique en groupe si tous les élèves synchronisent le contretemps.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.65 }, active: 'R' },
+          { L: { x: 0.05, y: 0.62 }, R: { x: 0.35, y: 0.62 }, active: 'R' },
+          { L: { x: 0.2, y: 0.62 }, R: { x: 0.5, y: 0.62 }, active: 'L' },
+          { L: { x: 0.2, y: 0.0, onStep: true }, R: { x: 0.5, y: 0.62 }, active: 'L' },
+          { L: { x: 0.2, y: 0.65 }, R: { x: 0.5, y: 0.62 }, active: 'L' },
+          { L: { x: -0.15, y: 0.62 }, R: { x: 0.15, y: 0.62 }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'shuffle', name: 'Shuffle (Chassé rapide sur step)', category: 'Syncopés', level: 'Intermédiaire', beats: 4,
+        desc: 'Pas chassé glissé rapide d’une extrémité à l’autre du plateau du step.',
+        tip: 'Rester bas sur les appuis pour conserver la stabilité sur le plateau.',
+        frames: [
+          { L: { x: -0.48, y: 0.0, onStep: true }, R: { x: -0.22, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.1, y: 0.0, onStep: true }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: 0.22, y: 0.0, onStep: true }, R: { x: 0.48, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: 0.22, y: 0.62 }, R: { x: 0.48, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'stomp', name: 'Stomp (Appui franc sans poids)', category: 'Syncopés', level: 'Débutant', beats: 4,
+        desc: 'Monter pied droit, frapper fermement le step avec le pied gauche à plat sans transférer le poids, redescendre.',
+        tip: 'Le pied qui frappe repart immédiatement vers le sol au temps suivant.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.0, onStep: true, tap: true }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'ball-change', name: 'Ball Change (Transfert rapide)', category: 'Syncopés', level: 'Intermédiaire', beats: 2,
+        desc: 'Transfert rapide du poids du corps de l’avant-pied arrière vers le pied avant sur le rebord du step.',
+        tip: 'Pas de liaison en 2 temps idéal pour ajuster un bloc musical.',
+        frames: [
+          { L: { x: -0.2, y: 0.55 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' }
+        ]
+      },
+      {
+        id: 'rock-step', name: 'Rock Step (Pas balancé)', category: 'Syncopés', level: 'Intermédiaire', beats: 4,
+        desc: 'Effet de bascule avant-arrière rapide sur le step en transférant le poids d’un pied à l’autre.',
+        tip: 'Garder le buste gainé pendant le mouvement de balancier.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: -0.1, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.12, onStep: true }, R: { x: 0.2, y: -0.1, onStep: true }, active: 'L' },
+          { L: { x: -0.2, y: 0.12, onStep: true }, R: { x: 0.2, y: -0.1, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+
+      // --- 6. ATHLÉTIQUES & PLIOMÉTRIE (6 pas) ---
+      {
+        id: 'propulsion-knee', name: 'Propulsion Knee (Genou sauté)', category: 'Athlétiques & Pliométrie', level: 'Avancé', beats: 4,
+        desc: 'Monter pied droit et effectuer une légère impulsion sautée lors de l’élévation du genou gauche.',
+        tip: 'Amortir la réception sur la pointe puis le talon sur le plateau.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: -0.25, air: 'knee' }, R: { x: 0.2, y: -0.05, onStep: true, air: 'hop' }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' }
+        ]
+      },
+      {
+        id: 'jump-squat', name: 'Jump Squat sur Step', category: 'Athlétiques & Pliométrie', level: 'Avancé', beats: 4,
+        desc: 'Saut pieds joints pour monter au centre du step avec réception en demi-squat, saut arrière pour descendre.',
+        tip: 'Toujours vérifier la stabilité du step au sol avant d’intégrer des sauts pieds joints.',
+        frames: [
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'R' },
+          { L: { x: -0.25, y: 0.0, onStep: true }, R: { x: 0.25, y: 0.0, onStep: true }, active: 'L' },
+          { L: { x: -0.25, y: 0.0, onStep: true }, R: { x: 0.25, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'split-lunge', name: 'Split / Fentes alternées rapides', category: 'Athlétiques & Pliométrie', level: 'Avancé', beats: 4,
+        desc: 'Un pied sur le step, l’autre loin derrière au sol : changement rapide des appuis par petit sursaut.',
+        tip: 'Maintenir le tronc droit et le regard loin devant.',
+        frames: [
+          { L: { x: -0.2, y: 0.68 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.2, y: 0.0, onStep: true }, R: { x: 0.2, y: 0.68 }, active: 'L' },
+          { L: { x: -0.2, y: 0.68 }, R: { x: 0.2, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'jumping-jack-step', name: 'Jumping Jack sur Step', category: 'Athlétiques & Pliométrie', level: 'Intermédiaire', beats: 4,
+        desc: 'Sauter pieds écartés sur les extrémités du step, puis sauter pieds serrés au sol devant le step.',
+        tip: 'Coordinez avec une élévation latérale des bras au-dessus de la tête.',
+        frames: [
+          { L: { x: -0.48, y: 0.0, onStep: true }, R: { x: 0.48, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.14, y: 0.62 }, R: { x: 0.14, y: 0.62 }, active: 'L' },
+          { L: { x: -0.48, y: 0.0, onStep: true }, R: { x: 0.48, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.14, y: 0.62 }, R: { x: 0.14, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'in-and-out', name: 'In & Out Plyo (Dedans-Dehors)', category: 'Athlétiques & Pliométrie', level: 'Avancé', beats: 4,
+        desc: 'Version dynamique du A-Step : sauter pieds serrés sur le step, sauter pieds larges de chaque côté au sol.',
+        tip: 'Travail cardio intense : garder les genoux souples à chaque impact.',
+        frames: [
+          { L: { x: -0.14, y: 0.0, onStep: true }, R: { x: 0.14, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.75, y: 0.1 }, R: { x: 0.75, y: 0.1 }, active: 'L' },
+          { L: { x: -0.14, y: 0.0, onStep: true }, R: { x: 0.14, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      },
+      {
+        id: 'pendulum', name: 'Pendulum (Pendule dynamique)', category: 'Athlétiques & Pliométrie', level: 'Intermédiaire', beats: 4,
+        desc: 'Balancement latéral rythmé d’une jambe à l’autre sur le step (1-et-2-et-3) avec impulsion.',
+        tip: 'Très ludique en musique rapide : bien gainer le bassin.',
+        frames: [
+          { L: { x: -0.68, y: 0.0, air: 'side' }, R: { x: 0.15, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.15, y: 0.0, onStep: true }, R: { x: 0.68, y: 0.0, air: 'side' }, active: 'L' },
+          { L: { x: -0.68, y: 0.0, air: 'side' }, R: { x: 0.15, y: 0.0, onStep: true }, active: 'R' },
+          { L: { x: -0.22, y: 0.62 }, R: { x: 0.22, y: 0.62 }, active: 'L' }
+        ]
+      }
+    ];
+
+    /*************************************************************************
+     * 3. ARCHITECTURE « 1 BLOC = 1 FORMATION » : ÉTAT GLOBAL & INITIALISATION
+     *************************************************************************/
+    const STORAGE_KEY = 'steplab_eps_blocks_v2';
+
+    function buildFormationPositions(members, type) {
+      const names = members.length > 0 ? members : ['Élève 1', 'Élève 2', 'Élève 3', 'Élève 4'];
+      const n = names.length;
+      return names.map((label, i) => {
+        const ratio = n === 1 ? 0.5 : i / (n - 1);
+        let x = 50, y = 50, angle = 0;
+        if (type === 'line') {
+          x = 18 + ratio * 64;
+          y = 52;
+          angle = 0;
+        } else if (type === 'v') {
+          const distFromCenter = Math.abs(ratio - 0.5) * 2;
+          x = 18 + ratio * 64;
+          y = 32 + distFromCenter * 42;
+          angle = ratio < 0.5 ? -20 : (ratio > 0.5 ? 20 : 0);
+        } else if (type === 'staggered') {
+          x = 18 + ratio * 64;
+          y = i % 2 === 0 ? 35 : 70;
+          angle = 0;
+        } else if (type === 'diagonal') {
+          x = 20 + ratio * 60;
+          y = 28 + ratio * 48;
+          angle = -25;
+        } else if (type === 'circle') {
+          const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+          x = 50 + Math.cos(a) * 28;
+          y = 54 + Math.sin(a) * 26;
+          angle = Math.round(((a + Math.PI / 2) * 180) / Math.PI);
+        } else if (type === 'face') {
+          const half = Math.ceil(n / 2);
+          if (i < half) {
+            const r = half === 1 ? 0.5 : i / (half - 1);
+            x = 24 + r * 52;
+            y = 32;
+            angle = 180;
+          } else {
+            const rem = n - half;
+            const r = rem === 1 ? 0.5 : (i - half) / (rem - 1);
+            x = 24 + r * 52;
+            y = 74;
+            angle = 0;
+          }
+        }
+        return {
+          id: `st_${i}_${Math.random().toString(36).slice(2, 6)}`,
+          label,
+          x: Math.round(x * 10) / 10,
+          y: Math.round(y * 10) / 10,
+          angle
+        };
+      });
+    }
+
+    function createDefaultBlocks(members) {
+      return [
+        {
+          id: 'blk_1',
+          name: 'Entrée en Ligne',
+          transitionNote: '4 temps de marche sur place pour ouvrir en V',
+          formation: buildFormationPositions(members, 'line'),
+          steps: [
+            { uid: 'b1_1', stepId: 'basic', lead: 'R' },
+            { uid: 'b1_2', stepId: 'basic', lead: 'L' },
+            { uid: 'b1_3', stepId: 'v-step', lead: 'R' },
+            { uid: 'b1_4', stepId: 'v-step', lead: 'L' },
+            { uid: 'b1_5', stepId: 'knee-lift', lead: 'R' },
+            { uid: 'b1_6', stepId: 'knee-lift', lead: 'L' },
+            { uid: 'b1_7', stepId: 'repeater-knee', lead: 'R' }
+          ]
+        },
+        {
+          id: 'blk_2',
+          name: 'Formation en V',
+          transitionNote: 'Traversée latérale (Over) vers le quinconce',
+          formation: buildFormationPositions(members, 'v'),
+          steps: [
+            { uid: 'b2_1', stepId: 'over-the-top', lead: 'R' },
+            { uid: 'b2_2', stepId: 'over-the-top', lead: 'L' },
+            { uid: 'b2_3', stepId: 'hamstring-curl', lead: 'R' },
+            { uid: 'b2_4', stepId: 'hamstring-curl', lead: 'L' },
+            { uid: 'b2_5', stepId: 'basic-straddle', lead: 'R' },
+            { uid: 'b2_6', stepId: 'repeater-curl', lead: 'L' }
+          ]
+        },
+        {
+          id: 'blk_3',
+          name: 'Quinconce Dynamique',
+          transitionNote: 'Pivot quart de tour vers la diagonale',
+          formation: buildFormationPositions(members, 'staggered'),
+          steps: [
+            { uid: 'b3_1', stepId: 'turn-step', lead: 'R' },
+            { uid: 'b3_2', stepId: 'turn-step', lead: 'L' },
+            { uid: 'b3_3', stepId: 'mambo', lead: 'R' },
+            { uid: 'b3_4', stepId: 'mambo', lead: 'L' },
+            { uid: 'b3_5', stepId: 'l-step', lead: 'R' },
+            { uid: 'b3_6', stepId: 'front-kick', lead: 'R' },
+            { uid: 'b3_7', stepId: 'front-kick', lead: 'L' }
+          ]
+        },
+        {
+          id: 'blk_4',
+          name: 'Diagonale Syncopée',
+          transitionNote: 'Regroupement en cercle au centre',
+          formation: buildFormationPositions(members, 'diagonal'),
+          steps: [
+            { uid: 'b4_1', stepId: 'corner-to-corner', lead: 'R' },
+            { uid: 'b4_2', stepId: 'corner-to-corner', lead: 'L' },
+            { uid: 'b4_3', stepId: 'cha-cha-cha', lead: 'R' },
+            { uid: 'b4_4', stepId: 'cha-cha-cha', lead: 'L' },
+            { uid: 'b4_5', stepId: 'box-step', lead: 'R' },
+            { uid: 'b4_6', stepId: 'box-step', lead: 'L' },
+            { uid: 'b4_7', stepId: 'jumping-jack-step', lead: 'R' },
+            { uid: 'b4_8', stepId: 'jumping-jack-step', lead: 'L' }
+          ]
+        },
+        {
+          id: 'blk_5',
+          name: 'Final en Cercle',
+          transitionNote: 'Pose finale face au jury EPS',
+          formation: buildFormationPositions(members, 'circle'),
+          steps: [
+            { uid: 'b5_1', stepId: 'a-step', lead: 'R' },
+            { uid: 'b5_2', stepId: 'a-step', lead: 'L' },
+            { uid: 'b5_3', stepId: 'side-lunge', lead: 'R' },
+            { uid: 'b5_4', stepId: 'side-lunge', lead: 'L' },
+            { uid: 'b5_5', stepId: 'combo-repeater', lead: 'R' },
+            { uid: 'b5_6', stepId: 'pivot-turn', lead: 'R' },
+            { uid: 'b5_7', stepId: 'stomp', lead: 'L' }
+          ]
+        }
+      ];
+    }
+
+    const DEFAULT_STATE = {
+      darkMode: false,
+      activeTab: 'blocks',
+      unassignedStudents: ['Camille', 'Yanis', 'Sarah', 'Maxime'],
+      groups: [
+        {
+          id: 'g1',
+          name: 'Groupe 1 — Les Éclairs',
+          members: ['Léa', 'Lucas', 'Inès', 'Noah'],
+          activeBlockIndex: 0,
+          blocks: createDefaultBlocks(['Léa', 'Lucas', 'Inès', 'Noah']),
+          eval: { memo: 3, rhythm: 3, posture: 4, sync: 3, transitions: 3 }
+        },
+        {
+          id: 'g2',
+          name: 'Groupe 2 — Dynamite',
+          members: ['Chloé', 'Hugo', 'Manon', 'Tom'],
+          activeBlockIndex: 0,
+          blocks: createDefaultBlocks(['Chloé', 'Hugo', 'Manon', 'Tom']),
+          eval: { memo: 3, rhythm: 3, posture: 3, sync: 2, transitions: 3 }
+        }
+      ],
+      activeGroupId: 'g1'
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        if (!parsed.groups || parsed.groups.length === 0) {
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+        return parsed;
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function getActiveGroup() {
+      let g = appState.groups.find(gr => gr.id === appState.activeGroupId);
+      if (!g) {
+        g = appState.groups[0];
+        appState.activeGroupId = g.id;
+      }
+      if (!g.blocks || g.blocks.length === 0) {
+        g.blocks = createDefaultBlocks(g.members);
+      }
+      if (typeof g.activeBlockIndex !== 'number' || g.activeBlockIndex >= g.blocks.length) {
+        g.activeBlockIndex = 0;
+      }
+      return g;
+    }
+
+    function getActiveBlock() {
+      const g = getActiveGroup();
+      return g.blocks[g.activeBlockIndex] || g.blocks[0];
+    }
+
+    /*************************************************************************
+     * 4. UTILITAIRES UI, TOASTS, THÈME & NAVIGATION
+     *************************************************************************/
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-bold flex items-center justify-between gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById('themeIcon');
+      if (appState.darkMode) {
+        html.classList.add('dark');
+        icon.textContent = '☀️';
+      } else {
+        html.classList.remove('dark');
+        icon.textContent = '🌙';
+      }
+    }
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      appState.darkMode = !appState.darkMode;
+      applyTheme();
+      persistState();
+    });
+
+    function syncHeaderGroupSelector() {
+      const sel = document.getElementById('headerGroupSelector');
+      sel.innerHTML = appState.groups.map(g => `<option value="${g.id}" ${g.id === appState.activeGroupId ? 'selected' : ''}>${g.name}</option>`).join('');
+
+      const g = getActiveGroup();
+      const blkIdx = g.activeBlockIndex + 1;
+      document.getElementById('catalogTargetBlockLabel').textContent = `Bloc ${blkIdx}`;
+      document.getElementById('navBlocksCountBadge').textContent = g.blocks.length;
+      document.getElementById('mobileBlocksCountBadge').textContent = g.blocks.length;
+    }
+
+    document.getElementById('headerGroupSelector').addEventListener('change', (e) => {
+      stopChoreoPlayback();
+      appState.activeGroupId = e.target.value;
+      persistState();
+      syncHeaderGroupSelector();
+      renderBlocksWorkspace();
+      renderGroupsView();
+    });
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isTarget = btn.dataset.tab === tabName;
+        btn.classList.toggle('active', isTarget);
+        if (isTarget) {
+          btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-blue-600', 'dark:text-blue-400', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-blue-600', 'dark:text-blue-400', 'shadow-sm');
+        }
+      });
+
+      syncHeaderGroupSelector();
+      if (tabName === 'blocks') {
+        renderBlocksWorkspace();
+      } else if (tabName === 'groups') {
+        renderGroupsView();
+      }
+      persistState();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    /*************************************************************************
+     * 5. MOTEUR GRAPHIQUE 60FPS : DESSIN DU STEP & EMPREINTES DE PIEDS
+     *************************************************************************/
+    function mirrorFrameIfLeftLead(frame, lead) {
+      if (lead !== 'L') return frame;
+      return {
+        L: { ...frame.R, x: -frame.R.x, angle: -(frame.R.angle || 0) },
+        R: { ...frame.L, x: -frame.L.x, angle: -(frame.L.angle || 0) },
+        active: frame.active === 'R' ? 'L' : 'R'
+      };
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function drawFootprint(ctx, cx, cy, scale, isLeft, state, isActive, isDark) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      const angleRad = ((state.angle || 0) * Math.PI) / 180;
+      ctx.rotate(angleRad);
+
+      const baseColor = isLeft ? '#2563eb' : '#f97316';
+      const glowColor = isLeft ? 'rgba(37, 99, 235, 0.35)' : 'rgba(249, 115, 22, 0.35)';
+
+      let fw = 15 * scale;
+      let fh = 32 * scale;
+
+      if (state.air === 'knee') { fw *= 1.15; fh *= 0.85; }
+      else if (state.air === 'kick') { fh *= 1.25; }
+      else if (state.tap) { fh *= 0.72; }
+
+      if (isActive) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 26 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = glowColor;
+        ctx.fill();
+      }
+
+      if (state.air) {
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.beginPath();
+        ctx.ellipse(3 * scale, 5 * scale, fw * 0.55, fh * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = baseColor;
+      ctx.strokeStyle = isActive ? '#ffffff' : (isDark ? '#0f172a' : '#ffffff');
+      ctx.lineWidth = (isActive ? 2.5 : 1.5) * scale;
+
+      ctx.beginPath();
+      ctx.ellipse(0, -fh * 0.16, fw * 0.52, fh * 0.34, isLeft ? -0.08 : 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (!state.tap) {
+        ctx.beginPath();
+        ctx.ellipse(0, fh * 0.28, fw * 0.4, fh * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.max(9, Math.round(10 * scale))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isLeft ? 'G' : 'D', 0, -fh * 0.14);
+
+      if (state.air) {
+        const labels = { knee: 'GENOU', curl: 'TALON', kick: 'KICK', side: 'CÔTÉ', back: 'ARR.', hop: 'SAUT' };
+        const txt = labels[state.air] || '';
+        if (txt) {
+          ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+          ctx.font = `900 ${Math.max(8, Math.round(8.5 * scale))}px Inter, sans-serif`;
+          ctx.fillText(txt, 0, -fh * 0.65);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function renderStepScene(canvas, step, phaseFloat, lead = 'R', compact = false) {
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const isDark = document.documentElement.classList.contains('dark');
+      const scale = Math.min(w / 240, h / 150);
+
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.fillStyle = isDark ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.45)';
+      ctx.font = `700 ${Math.max(8, Math.round(8.5 * scale))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('▲ AVANT / MIROIR', w / 2, 12 * scale);
+
+      const stepW = w * 0.56;
+      const stepH = h * 0.30;
+      const stepX = (w - stepW) / 2;
+      const stepY = (h - stepH) / 2 - 4 * scale;
+
+      ctx.fillStyle = isDark ? '#334155' : '#94a3b8';
+      ctx.beginPath();
+      ctx.roundRect(stepX - 6 * scale, stepY + 3 * scale, stepW + 12 * scale, stepH - 6 * scale, 8 * scale);
+      ctx.fill();
+
+      const grad = ctx.createLinearGradient(stepX, stepY, stepX, stepY + stepH);
+      grad.addColorStop(0, isDark ? '#1e293b' : '#cbd5e1');
+      grad.addColorStop(1, isDark ? '#0f172a' : '#e2e8f0');
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = isDark ? '#475569' : '#64748b';
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.roundRect(stepX, stepY, stepW, stepH, 8 * scale);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(71,85,105,0.15)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const ly = stepY + (stepH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(stepX + 10 * scale, ly);
+        ctx.lineTo(stepX + stepW - 10 * scale, ly);
+        ctx.stroke();
+      }
+
+      const frames = step.frames;
+      const total = frames.length;
+      const idx = Math.floor(phaseFloat) % total;
+      const nextIdx = (idx + 1) % total;
+      const sub = phaseFloat - Math.floor(phaseFloat);
+      const ease = sub < 0.45 ? (sub / 0.45) * (sub / 0.45) * (3 - 2 * (sub / 0.45)) : 1;
+
+      const f1 = mirrorFrameIfLeftLead(frames[idx], lead);
+      const f2 = mirrorFrameIfLeftLead(frames[nextIdx], lead);
+
+      const mapX = (nx) => w / 2 + nx * (w * 0.42);
+      const mapY = (ny) => (stepY + stepH / 2) + ny * (h * 0.42);
+
+      const curL = {
+        x: lerp(f1.L.x, f2.L.x, ease),
+        y: lerp(f1.L.y, f2.L.y, ease),
+        angle: lerp(f1.L.angle || 0, f2.L.angle || 0, ease),
+        air: sub < 0.6 ? f1.L.air : f2.L.air,
+        tap: sub < 0.6 ? f1.L.tap : f2.L.tap
+      };
+      const curR = {
+        x: lerp(f1.R.x, f2.R.x, ease),
+        y: lerp(f1.R.y, f2.R.y, ease),
+        angle: lerp(f1.R.angle || 0, f2.R.angle || 0, ease),
+        air: sub < 0.6 ? f1.R.air : f2.R.air,
+        tap: sub < 0.6 ? f1.R.tap : f2.R.tap
+      };
+
+      drawFootprint(ctx, mapX(curL.x), mapY(curL.y), scale, true, curL, f1.active === 'L', isDark);
+      drawFootprint(ctx, mapX(curR.x), mapY(curR.y), scale, false, curR, f1.active === 'R', isDark);
+
+      const dotR = (compact ? 6.5 : 8) * scale;
+      const spacing = (compact ? 17 : 21) * scale;
+      const startX = w / 2 - ((total - 1) * spacing) / 2;
+      const dotY = h - 13 * scale;
+
+      for (let b = 0; b < total; b++) {
+        const bx = startX + b * spacing;
+        const activeBeat = b === idx;
+        ctx.beginPath();
+        ctx.arc(bx, dotY, activeBeat ? dotR * 1.18 : dotR, 0, Math.PI * 2);
+        ctx.fillStyle = activeBeat
+          ? (f1.active === 'L' ? '#2563eb' : '#f97316')
+          : (isDark ? '#334155' : '#cbd5e1');
+        ctx.fill();
+
+        ctx.fillStyle = activeBeat ? '#ffffff' : (isDark ? '#cbd5e1' : '#334155');
+        ctx.font = `800 ${Math.max(8, Math.round(8.5 * scale))}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(b + 1), bx, dotY + 0.5);
+      }
+
+      ctx.restore();
+    }
+
+    /*************************************************************************
+     * 6. ONGLET 1 : CATALOGUE DES 46 PAS + MODALE D'ÉTUDE TEMPS PAR TEMPS
+     *************************************************************************/
+    let catalogSpeedMultiplier = 1;
+    let modalState = {
+      step: null,
+      speed: 1,
+      lead: 'R',
+      paused: false,
+      manualBeat: 0
+    };
+
+    // Boutons vitesse du catalogue (0.25x, 0.5x, 0.75x, 1x)
+    document.querySelectorAll('.cat-speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        catalogSpeedMultiplier = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.cat-speed-btn').forEach(b => {
+          const active = b === btn;
+          b.classList.toggle('bg-blue-600', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-white', !active);
+          b.classList.toggle('dark:bg-slate-900', !active);
+        });
+      });
+    });
+
+    function getLevelBadgeClass(level) {
+      if (level === 'Débutant') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+      if (level === 'Intermédiaire') return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+      return 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300';
+    }
+
+    function renderCatalogGrid() {
+      const search = document.getElementById('searchStepInput').value.trim().toLowerCase();
+      const cat = document.getElementById('filterCategory').value;
+      const lvl = document.getElementById('filterLevel').value;
+      const beats = document.getElementById('filterBeats').value;
+
+      const filtered = STEPS_DB.filter(s => {
+        const matchSearch = !search || s.name.toLowerCase().includes(search) || s.desc.toLowerCase().includes(search) || s.category.toLowerCase().includes(search);
+        const matchCat = cat === 'ALL' || s.category === cat;
+        const matchLvl = lvl === 'ALL' || s.level === lvl;
+        const matchBeats = beats === 'ALL' || String(s.beats) === beats;
+        return matchSearch && matchCat && matchLvl && matchBeats;
+      });
+
+      document.getElementById('catalogCountBadge').textContent = `${filtered.length} pas`;
+      const g = getActiveGroup();
+      const targetBlkNum = g.activeBlockIndex + 1;
+
+      const grid = document.getElementById('stepsGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-10 text-center border border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-base">Aucun pas ne correspond à ces filtres</h3>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(step => `
+        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex flex-col overflow-hidden group">
+          <div class="px-3.5 pt-3 pb-2 flex items-center justify-between gap-1.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 truncate">${step.category}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${getLevelBadgeClass(step.level)}">${step.level}</span>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">${step.beats}t</span>
+            </div>
+          </div>
+
+          <div onclick="openStepModal('${step.id}')" class="mx-3 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer relative overflow-hidden">
+            <canvas data-step-canvas="${step.id}" class="w-full h-36 block"></canvas>
+            <span class="absolute top-1.5 right-1.5 bg-slate-900/75 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg">
+              🎯 Étudier / Ralenti
+            </span>
+          </div>
+
+          <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
+            <div>
+              <h3 onclick="openStepModal('${step.id}')" class="font-extrabold text-sm leading-snug cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition">
+                ${step.name}
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                ${step.desc}
+              </p>
+            </div>
+
+            <button onclick="addStepToActiveBlock('${step.id}', 'R')"
+              class="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white dark:bg-blue-950/70 dark:hover:bg-blue-600 dark:text-blue-300 dark:hover:text-white font-bold text-xs transition flex items-center justify-center gap-1.5">
+              <span>+ Ajouter au Bloc ${targetBlkNum}</span>
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('searchStepInput').addEventListener('input', renderCatalogGrid);
+    document.getElementById('filterCategory').addEventListener('change', (e) => {
+      syncCategoryPills(e.target.value);
+      renderCatalogGrid();
+    });
+    document.getElementById('filterLevel').addEventListener('change', renderCatalogGrid);
+    document.getElementById('filterBeats').addEventListener('change', renderCatalogGrid);
+
+    document.querySelectorAll('.cat-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        const cat = pill.dataset.cat;
+        document.getElementById('filterCategory').value = cat;
+        syncCategoryPills(cat);
+        renderCatalogGrid();
+      });
+    });
+
+    function syncCategoryPills(activeCat) {
+      document.querySelectorAll('.cat-pill').forEach(p => {
+        const isMatch = p.dataset.cat === activeCat;
+        p.classList.toggle('bg-blue-600', isMatch);
+        p.classList.toggle('text-white', isMatch);
+        p.classList.toggle('bg-slate-100', !isMatch);
+        p.classList.toggle('dark:bg-slate-800', !isMatch);
+      });
+    }
+
+    // Modale d'étude approfondie (Ralenti 0.25x & Temps par temps)
+    function openStepModal(stepId) {
+      const step = STEPS_DB.find(s => s.id === stepId);
+      if (!step) return;
+      modalState = { step, speed: 0.5, lead: 'R', paused: false, manualBeat: 0 };
+
+      document.getElementById('modalStepCategory').textContent = step.category;
+      document.getElementById('modalStepLevel').textContent = step.level;
+      document.getElementById('modalStepBeats').textContent = `${step.beats} temps`;
+      document.getElementById('modalStepTitle').textContent = step.name;
+      document.getElementById('modalStepDesc').textContent = step.desc;
+      document.getElementById('modalStepTip').textContent = step.tip;
+      document.getElementById('modalLeadToggleBtn').textContent = 'Attaque : Droite (D)';
+      document.getElementById('modalPauseToggleBtn').textContent = '⏸ Figer / Pause';
+
+      updateModalSpeedButtons();
+      const g = getActiveGroup();
+      document.getElementById('modalAddBtn').innerHTML = `<span>+ Ajouter au Bloc ${g.activeBlockIndex + 1}</span>`;
+      document.getElementById('modalAddBtn').onclick = () => {
+        addStepToActiveBlock(step.id, modalState.lead);
+        closeStepModal();
+      };
+      document.getElementById('stepPreviewModal').classList.remove('hidden');
+    }
+
+    function closeStepModal() {
+      modalState.step = null;
+      document.getElementById('stepPreviewModal').classList.add('hidden');
+    }
+
+    function updateModalSpeedButtons() {
+      document.querySelectorAll('.modal-speed-btn').forEach(btn => {
+        const active = parseFloat(btn.dataset.speed) === modalState.speed;
+        btn.classList.toggle('bg-blue-600', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-white', !active);
+        btn.classList.toggle('dark:bg-slate-900', !active);
+      });
+    }
+
+    document.querySelectorAll('.modal-speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        modalState.speed = parseFloat(btn.dataset.speed);
+        modalState.paused = false;
+        document.getElementById('modalPauseToggleBtn').textContent = '⏸ Figer / Pause';
+        updateModalSpeedButtons();
+      });
+    });
+
+    function toggleModalLead() {
+      modalState.lead = modalState.lead === 'R' ? 'L' : 'R';
+      document.getElementById('modalLeadToggleBtn').textContent =
+        modalState.lead === 'R' ? 'Attaque : Droite (D)' : 'Attaque : Gauche (G)';
+    }
+
+    function toggleModalPause() {
+      modalState.paused = !modalState.paused;
+      document.getElementById('modalPauseToggleBtn').textContent =
+        modalState.paused ? '▶ Reprendre lecture' : '⏸ Figer / Pause';
+    }
+
+    function stepModalBeat(delta) {
+      if (!modalState.step) return;
+      modalState.paused = true;
+      document.getElementById('modalPauseToggleBtn').textContent = '▶ Reprendre lecture';
+      const total = modalState.step.frames.length;
+      modalState.manualBeat = (modalState.manualBeat + delta + total) % total;
+    }
+
+    /*************************************************************************
+     * 7. ONGLET 2 : ARCHITECTURE « 1 BLOC = 1 FORMATION » (5 À 6 BLOCS)
+     *************************************************************************/
+    let selectedStageStepId = null;
+
+    function getBlockBeats(block) {
+      return (block.steps || []).reduce((sum, item) => {
+        const s = STEPS_DB.find(st => st.id === item.stepId);
+        return sum + (s ? s.beats : 0);
+      }, 0);
+    }
+
+    function selectBlock(index) {
+      stopChoreoPlayback();
+      const g = getActiveGroup();
+      g.activeBlockIndex = index;
+      selectedStageStepId = null;
+      persistState();
+      syncHeaderGroupSelector();
+      renderCatalogGrid();
+      renderBlocksWorkspace();
+    }
+
+    function addBlockToActiveGroup() {
+      const g = getActiveGroup();
+      const nextNum = g.blocks.length + 1;
+      const prevBlock = g.blocks[g.blocks.length - 1];
+      const formationCopy = prevBlock
+        ? JSON.parse(JSON.stringify(prevBlock.formation))
+        : buildFormationPositions(g.members, 'line');
+
+      g.blocks.push({
+        id: 'blk_' + Date.now(),
+        name: `Formation ${nextNum}`,
+        transitionNote: '',
+        formation: formationCopy,
+        steps: [
+          { uid: 'st_' + Date.now() + '_1', stepId: 'basic', lead: 'R' },
+          { uid: 'st_' + Date.now() + '_2', stepId: 'basic', lead: 'L' }
+        ]
+      });
+      g.activeBlockIndex = g.blocks.length - 1;
+      persistState();
+      syncHeaderGroupSelector();
+      renderBlocksWorkspace();
+      showToast(`Bloc ${nextNum} ajouté avec sa formation !`, 'success');
+    }
+
+    function duplicateActiveBlock() {
+      const g = getActiveGroup();
+      const orig = getActiveBlock();
+      const copy = JSON.parse(JSON.stringify(orig));
+      copy.id = 'blk_' + Date.now();
+      copy.name = orig.name + ' (bis)';
+      g.blocks.splice(g.activeBlockIndex + 1, 0, copy);
+      g.activeBlockIndex += 1;
+      persistState();
+      syncHeaderGroupSelector();
+      renderBlocksWorkspace();
+      showToast('Bloc et sa formation dupliqués !', 'success');
+    }
+
+    function deleteActiveBlock() {
+      const g = getActiveGroup();
+      if (g.blocks.length <= 1) {
+        showToast('Il doit rester au moins 1 bloc dans la chorégraphie', 'warning');
+        return;
+      }
+      g.blocks.splice(g.activeBlockIndex, 1);
+      g.activeBlockIndex = Math.max(0, g.activeBlockIndex - 1);
+      persistState();
+      syncHeaderGroupSelector();
+      renderBlocksWorkspace();
+      showToast('Bloc supprimé', 'info');
+    }
+
+    function populateQuickAddSelect() {
+      const sel = document.getElementById('quickAddStepSelect');
+      sel.innerHTML = STEPS_DB.map(s => `<option value="${s.id}">${s.name} (${s.beats}t)</option>`).join('');
+    }
+
+    function quickAddStep() {
+      const stepId = document.getElementById('quickAddStepSelect').value;
+      const lead = document.getElementById('quickAddLeadSelect').value;
+      if (lead === 'ALT') {
+        addStepToActiveBlock(stepId, 'R', false);
+        addStepToActiveBlock(stepId, 'L', true);
+      } else {
+        addStepToActiveBlock(stepId, lead, true);
+      }
+    }
+
+    function addStepToActiveBlock(stepId, lead = 'R', notify = true) {
+      const step = STEPS_DB.find(s => s.id === stepId);
+      if (!step) return;
+      const g = getActiveGroup();
+      const blk = getActiveBlock();
+      blk.steps.push({
+        uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        stepId,
+        lead
+      });
+      persistState();
+      renderBlocksWorkspace();
+      if (notify) showToast(`+ "${step.name}" ajouté au Bloc ${g.activeBlockIndex + 1}`, 'success');
+    }
+
+    function removeBlockStep(index) {
+      const blk = getActiveBlock();
+      blk.steps.splice(index, 1);
+      persistState();
+      renderBlocksWorkspace();
+    }
+
+    function duplicateBlockStep(index) {
+      const blk = getActiveBlock();
+      const orig = blk.steps[index];
+      if (!orig) return;
+      blk.steps.splice(index + 1, 0, {
+        uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        stepId: orig.stepId,
+        lead: orig.lead === 'R' ? 'L' : 'R'
+      });
+      persistState();
+      renderBlocksWorkspace();
+    }
+
+    function moveBlockStep(index, dir) {
+      const blk = getActiveBlock();
+      const target = index + dir;
+      if (target < 0 || target >= blk.steps.length) return;
+      [blk.steps[index], blk.steps[target]] = [blk.steps[target], blk.steps[index]];
+      persistState();
+      renderBlocksWorkspace();
+    }
+
+    function toggleBlockStepLead(index) {
+      const blk = getActiveBlock();
+      const item = blk.steps[index];
+      if (!item) return;
+      item.lead = item.lead === 'R' ? 'L' : 'R';
+      persistState();
+      renderBlocksWorkspace();
+    }
+
+    function clearActiveBlockSteps() {
+      stopChoreoPlayback();
+      const blk = getActiveBlock();
+      blk.steps = [];
+      persistState();
+      renderBlocksWorkspace();
+    }
+
+    // Écouteurs nom du bloc & note de transition
+    document.getElementById('activeBlockNameInput').addEventListener('input', (e) => {
+      const blk = getActiveBlock();
+      blk.name = e.target.value;
+      persistState();
+      renderBlocksTabsBar();
+    });
+
+    document.getElementById('blockTransitionNoteInput').addEventListener('input', (e) => {
+      const blk = getActiveBlock();
+      blk.transitionNote = e.target.value;
+      persistState();
+    });
+
+    function renderBlocksTabsBar() {
+      const g = getActiveGroup();
+      const bar = document.getElementById('blocksTabsBar');
+      bar.innerHTML = g.blocks.map((blk, idx) => {
+        const active = idx === g.activeBlockIndex;
+        const beats = getBlockBeats(blk);
+        const isComplete32 = beats === 32;
+        return `
+          <button onclick="selectBlock(${idx})"
+            class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 border ${
+              active
+                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+            }">
+            <span>Bloc ${idx + 1}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
+              active
+                ? 'bg-white/20 text-white'
+                : (isComplete32 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700')
+            }">${beats}t</span>
+          </button>`;
+      }).join('');
+    }
+
+    function renderBlocksWorkspace() {
+      const g = getActiveGroup();
+      const blk = getActiveBlock();
+      const blkIdx = g.activeBlockIndex;
+
+      // 1. Résumé global de la chorégraphie complète (tous les blocs)
+      const totalAllBeats = g.blocks.reduce((sum, b) => sum + getBlockBeats(b), 0);
+      const bpm = parseInt(document.getElementById('bpmSlider').value, 10) || 128;
+      const totalSeconds = Math.round((totalAllBeats / bpm) * 60);
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+
+      document.getElementById('blocksGroupTitle').textContent = `Chorégraphie — ${g.name}`;
+      document.getElementById('fullChoreoSummaryBadge').textContent =
+        `${g.blocks.length} blocs • ${totalAllBeats} temps (~${mins}m${secs}s)`;
+
+      renderBlocksTabsBar();
+
+      // 2. Détails du bloc actif
+      document.getElementById('activeBlockNumberBadge').textContent = `BLOC ${blkIdx + 1}`;
+      document.getElementById('activeBlockNameInput').value = blk.name;
+      document.getElementById('stageBlockLabel').textContent = `Bloc ${blkIdx + 1} (${blk.name})`;
+      document.getElementById('blockTransitionNoteInput').value = blk.transitionNote || '';
+
+      const copyPrevBtn = document.getElementById('copyPrevFormationBtn');
+      if (blkIdx === 0) copyPrevBtn.classList.add('hidden');
+      else copyPrevBtn.classList.remove('hidden');
+
+      // 3. Jauge des 32 temps du bloc actif
+      const blkBeats = getBlockBeats(blk);
+      document.getElementById('totalBeatsCount').textContent = blkBeats;
+      const pct = Math.min(100, (blkBeats / 32) * 100);
+      const bar = document.getElementById('beatsProgressBar');
+      const banner = document.getElementById('beatCounterBanner');
+      const msg = document.getElementById('blockStatusMessage');
+
+      bar.style.width = `${pct}%`;
+      banner.classList.remove('border-emerald-500', 'border-amber-500', 'border-slate-200', 'dark:border-slate-800');
+      if (blkBeats === 32) {
+        banner.classList.add('border-emerald-500');
+        bar.className = 'h-full bg-emerald-500 transition-all duration-300';
+        msg.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✅ Bloc musical complet de 32 temps !</span>`;
+      } else if (blkBeats > 32) {
+        banner.classList.add('border-amber-500');
+        bar.className = 'h-full bg-amber-500 transition-all duration-300';
+        msg.innerHTML = `<span class="text-amber-600 dark:text-amber-400 font-bold">⚠️ Dépassement de ${blkBeats - 32} temps (objectif standard : 32 temps)</span>`;
+      } else {
+        banner.classList.add('border-slate-200', 'dark:border-slate-800');
+        bar.className = 'h-full bg-blue-600 transition-all duration-300';
+        msg.textContent = `Il reste ${32 - blkBeats} temps pour compléter ce bloc de 32 temps.`;
+      }
+
+      // 4. Synchroniser et afficher la formation spatiale propre à ce bloc
+      syncFormationWithMembers(g, blk);
+      renderStageArena(blk);
+      renderMiniStagePreview(blk, blkIdx);
+
+      // 5. Liste des pas du bloc actif
+      const list = document.getElementById('choreoTimelineList');
+      if (blk.steps.length === 0) {
+        list.innerHTML = `
+          <div class="rounded-xl p-6 text-center border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500">
+            Aucun pas dans ce bloc. Utilisez le sélecteur ci-dessus ou le Catalogue (46 pas).
+          </div>`;
+        return;
+      }
+
+      let beatCursor = 1;
+      list.innerHTML = blk.steps.map((item, idx) => {
+        const step = STEPS_DB.find(s => s.id === item.stepId) || STEPS_DB[0];
+        const startB = beatCursor;
+        const endB = beatCursor + step.beats - 1;
+        beatCursor += step.beats;
+        const isLeft = item.lead === 'L';
+
+        return `
+          <div id="timeline-card-${idx}" class="timeline-card bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2 transition-all">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-12 shrink-0 text-center bg-white dark:bg-slate-900 rounded-lg py-1 border border-slate-200/60 dark:border-slate-700">
+                <div class="text-[9px] font-bold text-slate-400">#${idx + 1}</div>
+                <div class="text-[11px] font-black font-mono">${startB}-${endB}</div>
+              </div>
+              <div class="min-w-0">
+                <div class="font-extrabold text-xs sm:text-sm truncate">${step.name}</div>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                  <button onclick="toggleBlockStepLead(${idx})"
+                    class="text-[10px] font-bold px-2 py-0.5 rounded-md text-white ${isLeft ? 'bg-blue-600' : 'bg-orange-500'}">
+                    ${isLeft ? 'Gauche (G)' : 'Droite (D)'}
+                  </button>
+                  <span class="text-[10px] font-semibold text-slate-400">${step.beats} temps</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="moveBlockStep(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-30 text-xs font-bold">↑</button>
+              <button onclick="moveBlockStep(${idx}, 1)" ${idx === blk.steps.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-30 text-xs font-bold">↓</button>
+              <button onclick="duplicateBlockStep(${idx})" title="Dupliquer symétrique" class="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 text-xs font-bold">⧉</button>
+              <button onclick="removeBlockStep(${idx})" title="Supprimer" class="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-xs font-bold">✕</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    /*************************************************************************
+     * 8. FORMATION SPATIALE PAR BLOC (DRAG & DROP + MINI-CARTE SYNCHRONISÉE)
+     *************************************************************************/
+    function syncFormationWithMembers(group, block) {
+      const count = Math.max(1, group.members.length);
+      if (!block.formation) block.formation = [];
+      while (block.formation.length < count) {
+        const idx = block.formation.length;
+        block.formation.push({
+          id: 'st_' + Date.now() + '_' + idx,
+          label: group.members[idx] || `Élève ${idx + 1}`,
+          x: 20 + ((idx * 20) % 65),
+          y: 45 + Math.floor(idx / 3) * 25,
+          angle: 0
+        });
+      }
+      if (block.formation.length > count) {
+        block.formation.length = count;
+      }
+      block.formation.forEach((st, i) => {
+        st.label = group.members[i] || `Élève ${i + 1}`;
+      });
+    }
+
+    function applyFormation(type) {
+      const g = getActiveGroup();
+      const blk = getActiveBlock();
+      blk.formation = buildFormationPositions(g.members, type);
+      persistState();
+      renderStageArena(blk);
+      renderMiniStagePreview(blk, g.activeBlockIndex);
+    }
+
+    function copyPrevBlockFormation() {
+      const g = getActiveGroup();
+      if (g.activeBlockIndex <= 0) return;
+      const prevBlk = g.blocks[g.activeBlockIndex - 1];
+      const curBlk = getActiveBlock();
+      curBlk.formation = JSON.parse(JSON.stringify(prevBlk.formation));
+      persistState();
+      renderStageArena(curBlk);
+      renderMiniStagePreview(curBlk, g.activeBlockIndex);
+      showToast(`Formation du Bloc ${g.activeBlockIndex} copiée !`, 'success');
+    }
+
+    function rotateSelectedStepOnStage() {
+      const g = getActiveGroup();
+      const blk = getActiveBlock();
+      if (!blk.formation || blk.formation.length === 0) return;
+      const target = blk.formation.find(s => s.id === selectedStageStepId) || blk.formation[0];
+      target.angle = ((target.angle || 0) + 45) % 360;
+      selectedStageStepId = target.id;
+      persistState();
+      renderStageArena(blk);
+      renderMiniStagePreview(blk, g.activeBlockIndex);
+    }
+
+    function renderMiniStagePreview(block, blockIdx) {
+      const titleEl = document.getElementById('miniStageFormationTitle');
+      const dotsEl = document.getElementById('miniStageDots');
+      if (!titleEl || !dotsEl || !block) return;
+
+      titleEl.textContent = `Bloc ${blockIdx + 1} : ${block.name}`;
+      dotsEl.innerHTML = (block.formation || []).map(st => `
+        <div style="left: ${st.x}%; top: ${st.y}%; transform: translate(-50%, -50%) rotate(${st.angle || 0}deg);"
+          class="absolute w-10 h-5 rounded bg-blue-600 text-white border border-white/80 flex items-center justify-center text-[8px] font-extrabold shadow-sm transition-all duration-300">
+          <span class="truncate px-0.5">${st.label}</span>
+        </div>`).join('');
+    }
+
+    function renderStageArena(block) {
+      const container = document.getElementById('stageStepsContainer');
+      container.innerHTML = (block.formation || []).map(st => {
+        const isSelected = st.id === selectedStageStepId;
+        return `
+          <div data-stage-step="${st.id}"
+            style="left: ${st.x}%; top: ${st.y}%; transform: translate(-50%, -50%) rotate(${st.angle || 0}deg);"
+            class="stage-step-item absolute cursor-grab active:cursor-grabbing flex flex-col items-center justify-center w-22 sm:w-24 h-11 rounded-xl border-2 shadow-md transition-shadow ${
+              isSelected
+                ? 'bg-blue-600 text-white border-white ring-4 ring-blue-500/40 z-20'
+                : 'bg-slate-800 dark:bg-slate-700 text-white border-slate-400 dark:border-slate-500 z-10'
+            }">
+            <div class="text-[8px] uppercase tracking-wider opacity-75 leading-none mb-0.5">▲ Avant</div>
+            <div class="text-xs font-extrabold truncate max-w-[80px] px-1">${st.label}</div>
+          </div>`;
+      }).join('');
+
+      attachStageDragEvents(block);
+    }
+
+    function attachStageDragEvents(block) {
+      const arena = document.getElementById('stageArena');
+      const g = getActiveGroup();
+      document.querySelectorAll('.stage-step-item').forEach(el => {
+        const stepId = el.dataset.stageStep;
+
+        const onPointerDown = (e) => {
+          e.preventDefault();
+          selectedStageStepId = stepId;
+          const stepObj = block.formation.find(s => s.id === stepId);
+          if (!stepObj) return;
+
+          const arenaRect = arena.getBoundingClientRect();
+
+          const onPointerMove = (moveEvent) => {
+            const clientX = moveEvent.touches ? moveEvent.touches[0].clientX : moveEvent.clientX;
+            const clientY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+            let pctX = ((clientX - arenaRect.left) / arenaRect.width) * 100;
+            let pctY = ((clientY - arenaRect.top) / arenaRect.height) * 100;
+            pctX = Math.max(12, Math.min(88, pctX));
+            pctY = Math.max(18, Math.min(88, pctY));
+            stepObj.x = Math.round(pctX * 10) / 10;
+            stepObj.y = Math.round(pctY * 10) / 10;
+            el.style.left = `${stepObj.x}%`;
+            el.style.top = `${stepObj.y}%`;
+          };
+
+          const onPointerUp = () => {
+            window.removeEventListener('mousemove', onPointerMove);
+            window.removeEventListener('mouseup', onPointerUp);
+            window.removeEventListener('touchmove', onPointerMove);
+            window.removeEventListener('touchend', onPointerUp);
+            persistState();
+            renderStageArena(block);
+            renderMiniStagePreview(block, g.activeBlockIndex);
+          };
+
+          window.addEventListener('mousemove', onPointerMove);
+          window.addEventListener('mouseup', onPointerUp);
+          window.addEventListener('touchmove', onPointerMove, { passive: false });
+          window.addEventListener('touchend', onPointerUp);
+        };
+
+        el.addEventListener('mousedown', onPointerDown);
+        el.addEventListener('touchstart', onPointerDown, { passive: false });
+      });
+    }
+
+    /*************************************************************************
+     * 9. LECTEUR CHORÉGRAPHIQUE (BLOC ISOLÉ OU ENCHAÎNEMENT BLOC 1 → BLOC 6)
+     *************************************************************************/
+    let audioCtx = null;
+    function playMetronomeClick(isAccent = false) {
+      if (!document.getElementById('soundMetronomeToggle')?.checked) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isAccent ? 880 : 520, audioCtx.currentTime);
+        gain.gain.setValueAtTime(isAccent ? 0.18 : 0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.08);
+      } catch (e) {}
+    }
+
+    let choreoPlayback = {
+      scope: 'block', // 'block' | 'all'
+      speed: 1,       // 0.25 | 0.5 | 0.75 | 1
+      isPlaying: false,
+      beatCursor: 0,
+      lastFrameTime: 0,
+      lastBeatInt: -1,
+      lastRenderedBlockIdx: -1
+    };
+
+    function setPlaybackScope(scope) {
+      stopChoreoPlayback();
+      choreoPlayback.scope = scope;
+      const btnSingle = document.getElementById('modeSingleBlockBtn');
+      const btnAll = document.getElementById('modeAllBlocksBtn');
+      if (scope === 'block') {
+        btnSingle.className = 'py-2 px-2.5 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm transition';
+        btnAll.className = 'py-2 px-2.5 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300 transition';
+      } else {
+        btnAll.className = 'py-2 px-2.5 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm transition';
+        btnSingle.className = 'py-2 px-2.5 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300 transition';
+      }
+    }
+
+    document.querySelectorAll('.player-speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        choreoPlayback.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.player-speed-btn').forEach(b => {
+          const active = b === btn;
+          b.classList.toggle('bg-blue-600', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-white', !active);
+          b.classList.toggle('dark:bg-slate-900', !active);
+        });
+      });
+    });
+
+    document.getElementById('bpmSlider').addEventListener('input', (e) => {
+      document.getElementById('bpmValueLabel').textContent = `${e.target.value} BPM`;
+      renderBlocksWorkspace();
+    });
+
+    function buildFlattenedPlaylist() {
+      const g = getActiveGroup();
+      const blocksToPlay = choreoPlayback.scope === 'all'
+        ? g.blocks.map((b, idx) => ({ block: b, blockIdx: idx }))
+        : [{ block: getActiveBlock(), blockIdx: g.activeBlockIndex }];
+
+      const flat = [];
+      let totalBeats = 0;
+      blocksToPlay.forEach(({ block, blockIdx }) => {
+        (block.steps || []).forEach((item, stepIdxInBlock) => {
+          const step = STEPS_DB.find(s => s.id === item.stepId) || STEPS_DB[0];
+          flat.push({
+            block,
+            blockIdx,
+            stepIdxInBlock,
+            item,
+            step,
+            startBeat: totalBeats,
+            endBeat: totalBeats + step.beats
+          });
+          totalBeats += step.beats;
+        });
+      });
+      return { flat, totalBeats };
+    }
+
+    document.getElementById('playChoreoBtn').addEventListener('click', () => {
+      const { totalBeats } = buildFlattenedPlaylist();
+      if (totalBeats === 0) {
+        showToast('Ajoutez des pas avant de lancer la lecture', 'warning');
+        return;
+      }
+      if (choreoPlayback.isPlaying) {
+        choreoPlayback.isPlaying = false;
+        document.getElementById('playBtnLabel').textContent = 'Reprendre';
+      } else {
+        choreoPlayback.isPlaying = true;
+        choreoPlayback.lastFrameTime = performance.now();
+        document.getElementById('playBtnLabel').textContent = 'Pause';
+      }
+    });
+
+    document.getElementById('stopChoreoBtn').addEventListener('click', stopChoreoPlayback);
+
+    function stopChoreoPlayback() {
+      choreoPlayback.isPlaying = false;
+      choreoPlayback.beatCursor = 0;
+      choreoPlayback.lastBeatInt = -1;
+      choreoPlayback.lastRenderedBlockIdx = -1;
+      const lbl = document.getElementById('playBtnLabel');
+      if (lbl) lbl.textContent = 'Lecture';
+      document.querySelectorAll('.timeline-card').forEach(el => el.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50/40', 'dark:bg-blue-950/20'));
+      const g = getActiveGroup();
+      renderMiniStagePreview(getActiveBlock(), g.activeBlockIndex);
+    }
+
+    function stepChoreoBeat(delta) {
+      const { totalBeats } = buildFlattenedPlaylist();
+      if (totalBeats === 0) return;
+      choreoPlayback.isPlaying = false;
+      document.getElementById('playBtnLabel').textContent = 'Reprendre';
+      choreoPlayback.beatCursor = (Math.floor(choreoPlayback.beatCursor) + delta + totalBeats) % totalBeats;
+    }
+
+    /*************************************************************************
+     * 10. BOUCLE D'ANIMATION 60FPS (CATALOGUE + MODALE + LECTEUR BLOCS)
+     *************************************************************************/
+    let lastHighlightedCardIdx = -1;
+
+    function mainAnimationLoop(now) {
+      // 1. Catalogue des 46 pas
+      if (appState.activeTab === 'catalog') {
+        const canvases = document.querySelectorAll('canvas[data-step-canvas]');
+        canvases.forEach(canvas => {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.bottom < -50 || rect.top > window.innerHeight + 50) return;
+          const step = STEPS_DB.find(s => s.id === canvas.dataset.stepCanvas);
+          if (!step) return;
+          const beatsPerSec = (126 / 60) * catalogSpeedMultiplier;
+          const phase = ((now / 1000) * beatsPerSec) % step.frames.length;
+          renderStepScene(canvas, step, phase, 'R', true);
+        });
+      }
+
+      // 2. Modale d'étude approfondie (Ralenti 0.25x / Mode temps par temps)
+      if (modalState.step) {
+        let phase = 0;
+        if (modalState.paused) {
+          phase = modalState.manualBeat;
+        } else {
+          const beatsPerSec = (126 / 60) * modalState.speed;
+          phase = ((now / 1000) * beatsPerSec) % modalState.step.frames.length;
+          modalState.manualBeat = Math.floor(phase);
+        }
+        renderStepScene(document.getElementById('modalStepCanvas'), modalState.step, phase, modalState.lead, false);
+        document.getElementById('modalBeatCounter').textContent =
+          `Temps : ${Math.floor(phase) + 1} / ${modalState.step.beats}`;
+      }
+
+      // 3. Lecteur chorégraphique (Bloc isolé ou Enchaînement Bloc 1 → Bloc 6)
+      if (appState.activeTab === 'blocks') {
+        const playerCanvas = document.getElementById('choreoPlayerCanvas');
+        const { flat, totalBeats } = buildFlattenedPlaylist();
+
+        if (totalBeats === 0) {
+          renderStepScene(playerCanvas, STEPS_DB[0], 0, 'R', false);
+          document.getElementById('playerCurrentStepName').textContent = 'Bloc vide';
+          document.getElementById('playerBeatDisplay').textContent = '0 / 0';
+        } else {
+          if (choreoPlayback.isPlaying) {
+            const dt = (now - choreoPlayback.lastFrameTime) / 1000;
+            choreoPlayback.lastFrameTime = now;
+            const bpm = parseInt(document.getElementById('bpmSlider').value, 10) || 128;
+            choreoPlayback.beatCursor += dt * (bpm / 60) * choreoPlayback.speed;
+
+            const loopEnabled = document.getElementById('loopChoreoToggle').checked;
+            if (choreoPlayback.beatCursor >= totalBeats) {
+              if (loopEnabled) {
+                choreoPlayback.beatCursor %= totalBeats;
+              } else {
+                stopChoreoPlayback();
+                requestAnimationFrame(mainAnimationLoop);
+                return;
+              }
+            }
+          } else {
+            choreoPlayback.lastFrameTime = now;
+          }
+
+          const currentBeatInt = Math.floor(choreoPlayback.beatCursor);
+          if (choreoPlayback.isPlaying && currentBeatInt !== choreoPlayback.lastBeatInt) {
+            choreoPlayback.lastBeatInt = currentBeatInt;
+            const isMeasureAccent = (currentBeatInt % 4) === 0;
+            playMetronomeClick(isMeasureAccent);
+            const dot = document.getElementById('playerMetronomeDot');
+            dot.className = `w-4 h-4 rounded-full beat-active ${isMeasureAccent ? 'bg-orange-500' : 'bg-blue-500'}`;
+            setTimeout(() => dot.classList.remove('beat-active'), 160);
+          }
+
+          const entry = flat.find(e => choreoPlayback.beatCursor >= e.startBeat && choreoPlayback.beatCursor < e.endBeat) || flat[0];
+          const localPhase = choreoPlayback.beatCursor - entry.startBeat;
+
+          renderStepScene(playerCanvas, entry.step, localPhase, entry.item.lead, false);
+          document.getElementById('playerActiveBlockBadge').textContent = `Bloc ${entry.blockIdx + 1} • ${entry.block.name}`;
+          document.getElementById('playerCurrentStepName').textContent =
+            `${entry.step.name} (${entry.item.lead === 'L' ? 'G' : 'D'})`;
+          document.getElementById('playerBeatDisplay').textContent = `${currentBeatInt + 1} / ${totalBeats}`;
+
+          // Changement dynamique de la mini-carte de formation quand on change de bloc !
+          if (choreoPlayback.lastRenderedBlockIdx !== entry.blockIdx) {
+            choreoPlayback.lastRenderedBlockIdx = entry.blockIdx;
+            renderMiniStagePreview(entry.block, entry.blockIdx);
+          }
+
+          // Surligner le pas en cours si on regarde le bloc correspondant
+          const g = getActiveGroup();
+          if (entry.blockIdx === g.activeBlockIndex && lastHighlightedCardIdx !== entry.stepIdxInBlock) {
+            lastHighlightedCardIdx = entry.stepIdxInBlock;
+            document.querySelectorAll('.timeline-card').forEach((el, idx) => {
+              el.classList.toggle('ring-2', idx === entry.stepIdxInBlock);
+              el.classList.toggle('ring-blue-500', idx === entry.stepIdxInBlock);
+            });
+          }
+        }
+      }
+
+      requestAnimationFrame(mainAnimationLoop);
+    }
+
+    /*************************************************************************
+     * 11. ONGLET 3 : GESTION DES GROUPES, ÉVALUATION EPS & FICHE DE ROUTE
+     *************************************************************************/
+    const EVAL_CRITERIA = [
+      { key: 'memo', label: '1. Mémorisation & Fluidité de l\'enchaînement' },
+      { key: 'rhythm', label: '2. Respect du rythme musical & tempo' },
+      { key: 'posture', label: '3. Posture, sécurité & pose complète du pied' },
+      { key: 'sync', label: '4. Synchronisation collective du groupe' },
+      { key: 'transitions', label: '5. Qualité des formations & transitions entre blocs' }
+    ];
+
+    function renderGroupsView() {
+      const pool = document.getElementById('unassignedStudentsPool');
+      pool.innerHTML = appState.unassignedStudents.length === 0
+        ? '<span class="text-slate-400 italic">Tous les élèves sont affectés</span>'
+        : appState.unassignedStudents.map((st, idx) => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold">
+              ${st}
+              <button onclick="assignStudentToActiveGroup(${idx})" class="text-blue-600 hover:text-blue-800 ml-1">+</button>
+            </span>`).join('');
+
+      const targetSel = document.getElementById('targetGroupSelect');
+      targetSel.innerHTML = appState.groups.map(g => `<option value="${g.id}" ${g.id === appState.activeGroupId ? 'selected' : ''}>${g.name}</option>`).join('')
+        + `<option value="POOL">Réservoir sans groupe</option>`;
+
+      const tabsContainer = document.getElementById('groupTabsContainer');
+      tabsContainer.innerHTML = appState.groups.map(g => {
+        const active = g.id === appState.activeGroupId;
+        return `
+          <button onclick="selectActiveGroup('${g.id}')"
+            class="shrink-0 px-4 py-2.5 rounded-xl text-xs font-extrabold transition flex items-center gap-2 border ${
+              active
+                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:bg-slate-100'
+            }">
+            <span>${g.name}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800'}">${g.members.length} él.</span>
+          </button>`;
+      }).join('');
+
+      const group = getActiveGroup();
+      document.getElementById('activeGroupNameInput').value = group.name;
+      document.getElementById('groupMemberCount').textContent = group.members.length;
+
+      const membersList = document.getElementById('activeGroupMembersList');
+      membersList.innerHTML = group.members.length === 0
+        ? '<span class="text-xs text-slate-400">Aucun élève dans ce groupe.</span>'
+        : group.members.map((m, idx) => `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 font-bold text-xs">
+              👤 ${m}
+              <button onclick="removeMemberFromGroup(${idx})" class="text-rose-500 hover:text-rose-700 font-black">×</button>
+            </span>`).join('');
+
+      // Synthèse des 5-6 blocs du groupe
+      const overview = document.getElementById('groupBlocksOverviewList');
+      overview.innerHTML = group.blocks.map((b, i) => `
+        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 px-3 py-2 rounded-xl">
+          <span class="font-bold">Bloc ${i + 1} : ${b.name}</span>
+          <span class="font-mono font-extrabold text-blue-600 dark:text-blue-400">${getBlockBeats(b)} temps</span>
+        </div>`).join('');
+
+      renderEvaluationGrid(group);
+    }
+
+    function selectActiveGroup(groupId) {
+      stopChoreoPlayback();
+      appState.activeGroupId = groupId;
+      persistState();
+      syncHeaderGroupSelector();
+      renderGroupsView();
+      renderBlocksWorkspace();
+    }
+
+    document.getElementById('activeGroupNameInput').addEventListener('input', (e) => {
+      const g = getActiveGroup();
+      g.name = e.target.value;
+      persistState();
+      syncHeaderGroupSelector();
+    });
+
+    function addNewGroup() {
+      const num = appState.groups.length + 1;
+      const newG = {
+        id: 'g_' + Date.now(),
+        name: `Groupe ${num}`,
+        members: [],
+        activeBlockIndex: 0,
+        blocks: createDefaultBlocks([]),
+        eval: { memo: 0, rhythm: 0, posture: 0, sync: 0, transitions: 0 }
+      };
+      appState.groups.push(newG);
+      appState.activeGroupId = newG.id;
+      persistState();
+      syncHeaderGroupSelector();
+      renderGroupsView();
+      showToast('Nouveau groupe créé avec 5 blocs prêts !', 'success');
+    }
+
+    function deleteActiveGroup() {
+      if (appState.groups.length <= 1) {
+        showToast('Il doit rester au moins un groupe', 'warning');
+        return;
+      }
+      const idx = appState.groups.findIndex(g => g.id === appState.activeGroupId);
+      const removed = appState.groups.splice(idx, 1)[0];
+      appState.unassignedStudents.push(...removed.members);
+      appState.activeGroupId = appState.groups[0].id;
+      persistState();
+      syncHeaderGroupSelector();
+      renderGroupsView();
+    }
+
+    function addStudentsFromInput() {
+      const raw = document.getElementById('studentNameInput').value;
+      const names = raw.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+      if (names.length === 0) return;
+
+      const targetId = document.getElementById('targetGroupSelect').value;
+      if (targetId === 'POOL') {
+        appState.unassignedStudents.push(...names);
+      } else {
+        const g = appState.groups.find(gr => gr.id === targetId);
+        if (g) {
+          names.forEach(n => {
+            if (g.members.length < 6) g.members.push(n);
+            else appState.unassignedStudents.push(n);
+          });
+          g.blocks.forEach(b => syncFormationWithMembers(g, b));
+        }
+      }
+      document.getElementById('studentNameInput').value = '';
+      persistState();
+      renderGroupsView();
+      renderBlocksWorkspace();
+      showToast(`${names.length} élève(s) ajouté(s)`, 'success');
+    }
+
+    function assignStudentToActiveGroup(poolIdx) {
+      const g = getActiveGroup();
+      if (g.members.length >= 6) {
+        showToast('Maximum 6 élèves par groupe', 'warning');
+        return;
+      }
+      const [st] = appState.unassignedStudents.splice(poolIdx, 1);
+      g.members.push(st);
+      g.blocks.forEach(b => syncFormationWithMembers(g, b));
+      persistState();
+      renderGroupsView();
+      renderBlocksWorkspace();
+    }
+
+    function removeMemberFromGroup(memberIdx) {
+      const g = getActiveGroup();
+      const [st] = g.members.splice(memberIdx, 1);
+      appState.unassignedStudents.push(st);
+      g.blocks.forEach(b => syncFormationWithMembers(g, b));
+      persistState();
+      renderGroupsView();
+      renderBlocksWorkspace();
+    }
+
+    function autoDistributeStudents() {
+      const all = [...appState.unassignedStudents];
+      appState.groups.forEach(g => {
+        all.push(...g.members);
+        g.members = [];
+      });
+      appState.unassignedStudents = [];
+
+      for (let i = all.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [all[i], all[j]] = [all[j], all[i]];
+      }
+
+      all.forEach((student, idx) => {
+        const g = appState.groups[idx % appState.groups.length];
+        if (g.members.length < 6) g.members.push(student);
+        else appState.unassignedStudents.push(student);
+      });
+
+      appState.groups.forEach(g => {
+        g.blocks.forEach(b => syncFormationWithMembers(g, b));
+      });
+
+      persistState();
+      renderGroupsView();
+      renderBlocksWorkspace();
+      showToast('Élèves répartis équitablement !', 'success');
+    }
+
+    function renderEvaluationGrid(group) {
+      if (!group.eval) group.eval = { memo: 0, rhythm: 0, posture: 0, sync: 0, transitions: 0 };
+      const total = Object.values(group.eval).reduce((a, b) => a + b, 0);
+      document.getElementById('groupTotalScore').textContent = `${total} / 20`;
+
+      const container = document.getElementById('evaluationCriteriaList');
+      container.innerHTML = EVAL_CRITERIA.map(c => {
+        const val = group.eval[c.key] || 0;
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl">
+            <span class="font-semibold text-slate-700 dark:text-slate-200">${c.label}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${[1, 2, 3, 4].map(score => `
+                <button onclick="setGroupCriterionScore('${c.key}', ${score})"
+                  class="w-8 h-7 rounded-lg font-extrabold text-xs transition ${
+                    val === score
+                      ? 'bg-emerald-600 text-white shadow'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50'
+                  }">
+                  ${score}
+                </button>`).join('')}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function setGroupCriterionScore(key, score) {
+      const g = getActiveGroup();
+      g.eval[key] = score;
+      persistState();
+      renderEvaluationGrid(g);
+    }
+
+    function resetGroupEval() {
+      const g = getActiveGroup();
+      g.eval = { memo: 0, rhythm: 0, posture: 0, sync: 0, transitions: 0 };
+      persistState();
+      renderEvaluationGrid(g);
+    }
+
+    // Export / Import JSON complet
+    function exportAllDataJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `steplab_eps_classe_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Sauvegarde JSON exportée !', 'success');
+    }
+
+    function importAllDataJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.groups)) {
+            appState = parsed;
+            persistState();
+            syncHeaderGroupSelector();
+            renderBlocksWorkspace();
+            renderGroupsView();
+            showToast('Données de classe importées !', 'success');
+          }
+        } catch (err) {
+          showToast('Fichier JSON invalide', 'warning');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Fiche de route imprimable complète (Tableau des pas + Schéma de formation de chaque bloc)
+    function printCompleteRouteSheet() {
+      const g = getActiveGroup();
+      const sheet = document.getElementById('printRouteSheet');
+      const totalScore = Object.values(g.eval || {}).reduce((a, b) => a + b, 0);
+
+      sheet.innerHTML = `
+        <div class="border-b-2 border-slate-900 pb-4 flex justify-between items-end">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Fiche de Route Chorégraphique EPS — StepLab</div>
+            <h1 class="text-2xl font-black">${g.name}</h1>
+            <p class="text-sm mt-1"><strong>Élèves :</strong> ${g.members.join(', ') || 'Non renseignés'}</p>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-bold text-slate-500">Note Évaluation EPS</div>
+            <div class="text-2xl font-black">${totalScore} / 20</div>
+          </div>
+        </div>
+
+        <div class="space-y-5 mt-4">
+          ${g.blocks.map((blk, bIdx) => {
+            const beats = getBlockBeats(blk);
+            let cursor = 1;
+            const rows = blk.steps.map((it, sIdx) => {
+              const st = STEPS_DB.find(s => s.id === it.stepId) || STEPS_DB[0];
+              const range = `${cursor}-${cursor + st.beats - 1}`;
+              cursor += st.beats;
+              return `
+                <tr class="border-b border-slate-200">
+                  <td class="py-1 px-2 font-mono font-bold">${range}</td>
+                  <td class="py-1 px-2 font-semibold">${st.name}</td>
+                  <td class="py-1 px-2 font-bold">${it.lead === 'L' ? 'Gauche (G)' : 'Droite (D)'}</td>
+                  <td class="py-1 px-2">${st.beats}t</td>
+                </tr>`;
+            }).join('');
+
+            const dots = (blk.formation || []).map(st => `
+              <div style="left: ${st.x}%; top: ${st.y}%; transform: translate(-50%, -50%) rotate(${st.angle || 0}deg);"
+                class="absolute px-2 py-1 border-2 border-slate-900 bg-slate-100 rounded text-[10px] font-extrabold text-center">
+                ▲ ${st.label}
+              </div>`).join('');
+
+            return `
+              <div class="print-block-card border-2 border-slate-800 rounded-xl p-4">
+                <div class="flex justify-between items-center border-b border-slate-300 pb-2 mb-3">
+                  <h2 class="font-black text-base">BLOC ${bIdx + 1} : ${blk.name} (${beats} temps)</h2>
+                  <span class="text-xs italic text-slate-600">${blk.transitionNote ? 'Transition : ' + blk.transitionNote : ''}</span>
+                </div>
+                <div class="grid grid-cols-12 gap-4 items-center">
+                  <div class="col-span-7">
+                    <table class="w-full text-xs text-left border-collapse">
+                      <thead>
+                        <tr class="bg-slate-100 border-b border-slate-400">
+                          <th class="py-1 px-2">Temps</th>
+                          <th class="py-1 px-2">Pas de Step</th>
+                          <th class="py-1 px-2">Attaque</th>
+                          <th class="py-1 px-2">Durée</th>
+                        </tr>
+                      </thead>
+                      <tbody>${rows}</tbody>
+                    </table>
+                  </div>
+                  <div class="col-span-5">
+                    <div class="text-[10px] font-bold uppercase text-center mb-1">Schéma Formation (Face Public ▲)</div>
+                    <div class="relative w-full h-40 border-2 border-dashed border-slate-500 rounded-lg bg-slate-50">
+                      ${dots}
+                    </div>
+                  </div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+
+      window.print();
+    }
+
+    /*************************************************************************
+     * 12. INITIALISATION AU CHARGEMENT
+     *************************************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      populateQuickAddSelect();
+      syncHeaderGroupSelector();
+      renderCatalogGrid();
+      renderBlocksWorkspace();
+      renderGroupsView();
+      switchTab(appState.activeTab || 'blocks');
+      requestAnimationFrame(mainAnimationLoop);
+    });
+  </script>
+</body>
+</html>
